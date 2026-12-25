@@ -406,6 +406,10 @@ window.__ModuleLoader__.load({
       image: ['雨后的江南小巷，青石板路反着暖色灯光，撑油纸伞的红衣女子回眸，电影感，浅景深。', '白色背景上的产品静物：一瓶磨砂玻璃香水，柔和的侧逆光，高级质感，极简构图。'],
       music: ['epic cinematic orchestral score, dark heroic, 90 bpm, low brass, taiko drums, racing strings, instrumental, no vocals', 'warm lo-fi hip hop, mellow electric piano, soft vinyl crackle, relaxed night mood, 82 bpm, instrumental'],
     };
+    const QUICK_VIDEO_MODES = [
+      ['t2va', '文生视频'], ['i2v', '图生视频'], ['multi', '多主体'], ['audio', '音生视频'],
+    ];
+    const QUICK_MODE_LABEL = { t2va: '文生视频', i2v: '图生视频', multi: '多主体', audio: '音生视频' };
 
     function fmtQuickTime(n) {
       try { return new Date(n).toLocaleTimeString('zh-CN', { hour12: false, hour: '2-digit', minute: '2-digit' }); } catch { return ''; }
@@ -416,13 +420,40 @@ window.__ModuleLoader__.load({
       const [prompts, setPrompts] = useState({ video: '', image: '', music: '' });
       const prompt = prompts[kind] || '';
       const setPrompt = (value) => setPrompts((p) => ({ ...p, [kind]: value }));
-      const [s, setS] = useState({ aspect: '16:9', quality: 'hd', seconds: 5, seed: '', imgAspect: '1:1', duration: 20, bpm: 90, lyrics: '' });
+      const [s, setS] = useState({ aspect: '16:9', quality: 'hd', seconds: 5, seed: '', imgAspect: '1:1', duration: 20, bpm: 90, lyrics: '', videoMode: 't2va', firstFrame: null, refImages: [], audioRef: null });
       const [data, setData] = useState({ jobs: [], active: false });
       const [err, setErr] = useState('');
       const [busy, setBusy] = useState(false);
+      const [uploadBusy, setUploadBusy] = useState('');
       const [tick, setTick] = useState(0);
       const set = (patch) => setS((v) => ({ ...v, ...patch }));
       const cur = QUICK_KINDS.find((k) => k.id === kind) || QUICK_KINDS[0];
+
+      const onPick = async (e, uploadKind, target) => {
+        const picked = Array.from(e.target.files || []);
+        try { e.target.value = ''; } catch {}
+        const max = target === 'firstFrame' || uploadKind === 'audio' ? 1 : target === 'audioRefs' ? 2 : 4;
+        const files = picked.slice(0, max);
+        if (!files.length) return;
+        setUploadBusy(uploadKind); setErr('');
+        try {
+          for (const file of files) {
+            if (file.size > 25 * 1024 * 1024) throw new Error(`「${file.name}」超过 25MB，请压缩后再上传`);
+            const dataUrl = await new Promise((resolve, reject) => {
+              const fr = new FileReader();
+              fr.onload = () => resolve(String(fr.result || ''));
+              fr.onerror = () => reject(new Error('读取文件失败'));
+              fr.readAsDataURL(file);
+            });
+            const r = await postJson('/drama-director/quick/upload', { kind: uploadKind, name: file.name, dataUrl });
+            const item = { path: r.path, url: r.url, name: file.name };
+            if (target === 'firstFrame') set({ firstFrame: item });
+            else if (target === 'audio') set({ audioRef: item });
+            else setS((v) => v.refImages.length >= max ? v : ({ ...v, refImages: [...v.refImages, item] }));
+          }
+        } catch (e2) { setErr(String((e2 && e2.message) || e2)); }
+        finally { setUploadBusy(''); }
+      };
 
       useEffect(() => {
         let alive = true;
@@ -439,8 +470,19 @@ window.__ModuleLoader__.load({
         if (!prompt.trim() || busy || data.active) return;
         setBusy(true); setErr('');
         try {
+          const vm = s.videoMode || 't2va';
+          if (kind === 'video') {
+            if (vm === 'i2v' && !s.firstFrame) throw new Error('图生视频需要先上传一张首帧图片');
+            if (vm === 'multi' && !s.refImages.length) throw new Error('多主体模式至少需要上传 1 张主体参考图');
+            if (vm === 'audio' && !s.audioRef) throw new Error('音生视频需要先上传一段驱动音频');
+          }
           const body = { kind, prompt: prompt.trim(), seed: s.seed === '' ? 0 : Number(s.seed) };
-          if (kind === 'video') Object.assign(body, { aspect: s.aspect, quality: s.quality, durationSec: Number(s.seconds) });
+          if (kind === 'video') {
+            Object.assign(body, { aspect: s.aspect, quality: s.quality, durationSec: Number(s.seconds), mode: vm });
+            if (vm === 'i2v') body.firstFrame = s.firstFrame.path;
+            if (vm === 'multi') body.refImages = s.refImages.map((x) => x.path);
+            if (vm === 'audio') { body.audioRef = s.audioRef.path; body.refImages = s.refImages.map((x) => x.path); }
+          }
           if (kind === 'image') Object.assign(body, { aspect: s.imgAspect });
           if (kind === 'music') Object.assign(body, { durationSec: Number(s.duration), bpm: Number(s.bpm), lyrics: s.lyrics });
           await postJson('/drama-director/quick/generate', body);
@@ -458,14 +500,18 @@ window.__ModuleLoader__.load({
             key: k.id, type: 'button', className: 'dd-quick-type' + (kind === k.id ? ' is-on' : ''), onClick: () => { setKind(k.id); setErr(''); },
           }, h('span', { className: 'dd-quick-type-name' }, k.label), h('span', { className: 'dd-quick-type-sub' }, k.sub)))),
           h('textarea', {
-            className: 'dd-quick-prompt', value: prompt, onChange: (e) => setPrompt(e.target.value), placeholder: cur.ph, maxLength: 6000, rows: kind === 'music' ? 4 : 5,
+            className: 'dd-quick-prompt', value: prompt, onChange: (e) => setPrompt(e.target.value),
+            placeholder: kind === 'video' && s.videoMode === 'i2v' ? '上传一张首帧图，再描述画面接下来怎么动。例如：镜头缓缓推近，女子回眸微笑，油纸伞轻轻旋转，雨滴从伞沿滑落…'
+              : kind === 'video' && s.videoMode === 'multi' ? '描述每个主体在做什么、场景与镜头。例如：第1张图的红衣女子和第2张图的白猫在雨夜街头并肩前行，镜头中景跟拍，暖色灯笼倒映在水洼里…'
+              : kind === 'video' && s.videoMode === 'audio' ? '描述表演的画面与场景；上传的音频会作为 <Audio 1> 驱动口型、节奏与情绪。例如：舞台上暖色聚光灯下，歌手面对镜头深情演唱，镜头缓慢推近…'
+              : cur.ph, maxLength: 6000, rows: kind === 'music' ? 4 : 5,
             onKeyDown: (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); submit(); } },
           }),
           h('div', { className: 'dd-quick-examples' }, h('span', null, '试试：'), QUICK_EXAMPLES[kind].map((p, i) => h('button', { key: i, type: 'button', className: 'dd-quick-example', onClick: () => setPrompt(p) }, p.length > 34 ? p.slice(0, 34) + '…' : p))),
           h('div', { className: 'dd-quick-fields' },
             kind === 'video' ? h('span', { className: 'dd-quick-fields' },
               field('模型', h('div', { className: 'dd-quick-static' }, 'MiniMax H3 · 本地 tela')),
-              field('创作模式', h('div', { className: 'dd-quick-static' }, '文生视频 · 带环境声')),
+              field('创作模式', select(s.videoMode || 't2va', QUICK_VIDEO_MODES, (v) => set({ videoMode: v, firstFrame: null, refImages: [], audioRef: null }))),
               field('画面比例', select(s.aspect, [['16:9', '16:9 横屏'], ['9:16', '9:16 竖屏'], ['1:1', '1:1 方形']], (v) => set({ aspect: v }))),
               field('画质', select(s.quality, [['draft', '快速出片'], ['hd', '高清']], (v) => set({ quality: v }))),
               field('视频秒数', select(String(s.seconds), [['5', '5 秒'], ['8', '8 秒'], ['10', '10 秒']], (v) => set({ seconds: v }))),
@@ -480,16 +526,33 @@ window.__ModuleLoader__.load({
               field('BPM', h('input', { type: 'number', className: 'dd-quick-input', min: 30, max: 240, value: s.bpm, onChange: (e) => set({ bpm: e.target.value }) })),
               field('歌词（可空）', h('input', { type: 'text', className: 'dd-quick-input dd-quick-lyrics', placeholder: '纯器乐可留空；填歌词会生成带人声歌曲', value: s.lyrics, onChange: (e) => set({ lyrics: e.target.value }) }))) : null,
           ),
+          kind === 'video' && s.videoMode && s.videoMode !== 't2va' ? h('div', { className: 'dd-quick-attach' },
+            s.videoMode === 'i2v' ? h('div', { className: 'dd-quick-uploadrow' },
+              h('label', { className: 'dd-quick-upload' }, uploadBusy === 'image' ? '上传中…' : (s.firstFrame ? '更换首帧图片' : '上传首帧图片'), h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/bmp', onChange: (e) => onPick(e, 'image', 'firstFrame') })),
+              s.firstFrame ? h('div', { className: 'dd-quick-attachment' }, h('img', { src: s.firstFrame.url, alt: s.firstFrame.name }), h('span', null, s.firstFrame.name), h('button', { type: 'button', title: '移除', onClick: () => set({ firstFrame: null }) }, '×')) : null,
+              h('span', { className: 'dd-quick-attach-note' }, '首帧图会作为视频的起始画面；尺寸会自动按所选画幅适配。')) : null,
+            s.videoMode === 'multi' ? h('div', { className: 'dd-quick-uploadrow' },
+              h('label', { className: 'dd-quick-upload' }, uploadBusy === 'image' ? '上传中…' : '添加主体参考图（1–4 张）', h('input', { type: 'file', multiple: true, accept: 'image/png,image/jpeg,image/webp,image/bmp', onChange: (e) => onPick(e, 'image', 'refs') })),
+              s.refImages.length ? h('div', { className: 'dd-quick-attachments' }, s.refImages.map((x, i) => h('div', { key: x.path, className: 'dd-quick-attachment' }, h('img', { src: x.url, alt: x.name }), h('span', null, `图${i + 1} · ${x.name}`), h('button', { type: 'button', title: '移除', onClick: () => setS((v) => ({ ...v, refImages: v.refImages.filter((y) => y.path !== x.path) })) }, '×')))) : null,
+              h('span', { className: 'dd-quick-attach-note' }, '第 1 张当作 <Picture 1>/<Subject 1>，第 2 张当作 <Picture 2>/<Subject 2>；提示词里直接写“第1张图的人物…”即可。')) : null,
+            s.videoMode === 'audio' ? h('div', { className: 'dd-quick-uploadrow' },
+              h('label', { className: 'dd-quick-upload' }, uploadBusy === 'audio' ? '上传中…' : (s.audioRef ? '更换音频' : '上传驱动音频'), h('input', { type: 'file', accept: 'audio/wav,audio/x-wav,audio/mpeg,audio/mp4,audio/x-m4a,audio/flac,audio/x-flac,audio/ogg,.wav,.mp3,.m4a,.flac,.ogg', onChange: (e) => onPick(e, 'audio', 'audio') })),
+              s.audioRef ? h('div', { className: 'dd-quick-attachment dd-quick-audiochip' }, h('span', null, s.audioRef.name), h('button', { type: 'button', title: '移除', onClick: () => set({ audioRef: null }) }, '×')) : null,
+              h('label', { className: 'dd-quick-upload' }, uploadBusy === 'image' ? '上传中…' : '加参考图（可选，最多 2 张）', h('input', { type: 'file', multiple: true, accept: 'image/png,image/jpeg,image/webp,image/bmp', onChange: (e) => onPick(e, 'image', 'audioRefs') })),
+              s.refImages.length ? h('div', { className: 'dd-quick-attachments' }, s.refImages.map((x, i) => h('div', { key: x.path, className: 'dd-quick-attachment' }, h('img', { src: x.url, alt: x.name }), h('span', null, `参考图${i + 1}`), h('button', { type: 'button', title: '移除', onClick: () => setS((v) => ({ ...v, refImages: v.refImages.filter((y) => y.path !== x.path) })) }, '×')))) : null,
+              h('span', { className: 'dd-quick-attach-note' }, '建议上传 5–15 秒清晰人声/歌曲（wav/flac 更稳）；音频作为 <Audio 1> forced，驱动口型与节奏。')) : null,
+          ) : null,
           err ? h('div', { className: 'dd-quick-err' }, err) : null,
           h('div', { className: 'dd-quick-submitrow' },
-            h('span', { className: 'dd-quick-hint' }, data.active ? '本地 GPU 正在处理上一条任务，完成后自动更新' : 'Ctrl / ⌘ + Enter 快速提交 · 本地生成不扣积分，只花一点时间'),
-            h('button', { type: 'button', className: 'dd-quick-submit', disabled: busy || data.active || !prompt.trim(), onClick: submit },
-              busy || data.active ? '生成中…' : kind === 'video' ? '生成视频' : kind === 'image' ? '生成图片' : '生成音乐'))),
+            h('span', { className: 'dd-quick-hint' }, uploadBusy ? '正在上传参考文件到本机…' : data.active ? '本地 GPU 正在处理上一条任务，完成后自动更新' : 'Ctrl / ⌘ + Enter 快速提交 · 本地生成不扣积分，只花一点时间'),
+            h('button', { type: 'button', className: 'dd-quick-submit', disabled: busy || !!uploadBusy || data.active || !prompt.trim(), onClick: submit },
+              uploadBusy ? '上传中…' : busy || data.active ? '生成中…' : kind === 'video' ? '生成视频' : kind === 'image' ? '生成图片' : '生成音乐'))),
         h('div', { className: 'dd-quick-historyhead' }, h('h3', null, '最近作品'), h('span', null, '生成结果自动保存在本机 · 最多显示最近 24 条')),
         data.jobs.length ? h('div', { className: 'dd-quick-grid' }, data.jobs.map((job) => {
           const running = job.status === 'running' || job.status === 'queued';
           const label = job.kind === 'video' ? '视频' : job.kind === 'image' ? '图片' : '音乐';
-          const meta = job.kind === 'video' ? `${job.width || '—'}×${job.height || '—'} · ${job.durationSec || '—'} 秒 · seed ${job.seed ?? '—'}`
+          const qmode = job.kind === 'video' ? (QUICK_MODE_LABEL[job.quickMode] || (job.mode === 't2va' ? '文生视频' : job.mode === 'fl2va' ? '图生视频' : job.mode === 'ref2va' ? '参考视频' : job.mode || '视频')) : '';
+          const meta = job.kind === 'video' ? `${qmode} · ${job.width || '—'}×${job.height || '—'} · ${job.durationSec || '—'} 秒 · seed ${job.seed ?? '—'}`
             : job.kind === 'image' ? `${job.width || '—'}×${job.height || '—'} · seed ${job.seed ?? '—'}`
               : `${job.durationSec || '—'} 秒 · ${job.bpm || '—'} BPM · seed ${job.seed ?? '—'}`;
           return h('article', { key: job.id, className: 'dd-quick-job is-' + job.status },
@@ -2059,6 +2122,19 @@ video.dd-quick-media { max-height: 390px; aspect-ratio: 16 / 9; }
   .dd-quick-static { white-space: normal; height: auto; }
   .dd-quick-lyrics { width: 180px; }
 }
+.dd-quick-attach { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--kg-line); border-radius: 12px; background: rgba(0, 0, 0, .2); }
+.dd-quick-uploadrow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.dd-quick-upload { position: relative; display: inline-flex; align-items: center; gap: 6px; border: 1px dashed rgba(143, 211, 200, .45); border-radius: 10px; padding: 7px 13px; color: var(--kg-accent); background: var(--kg-accent-fill); font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.dd-quick-upload:hover { border-style: solid; }
+.dd-quick-upload input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.dd-quick-attachments { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
+.dd-quick-attachment { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--kg-line); border-radius: 10px; background: rgba(255, 255, 255, .04); padding: 4px 8px 4px 4px; font-size: 11.5px; color: var(--kg-fg); max-width: 100%; }
+.dd-quick-attachment img { width: 38px; height: 38px; object-fit: cover; border-radius: 7px; display: block; flex: none; }
+.dd-quick-attachment span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 200px; }
+.dd-quick-attachment button { flex: none; background: none; border: 0; color: var(--kg-muted); font-size: 15px; line-height: 1; padding: 2px 4px; cursor: pointer; }
+.dd-quick-attachment button:hover { color: #e28b7a; }
+.dd-quick-audiochip { padding: 5px 8px 5px 11px; border-color: rgba(143, 211, 200, .3); color: var(--kg-accent); }
+.dd-quick-attach-note { flex: 1 1 100%; font-size: 11px; line-height: 1.65; color: var(--kg-muted); }
 `;
 
     /* ------------------------------------------------------------ apply */

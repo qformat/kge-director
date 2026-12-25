@@ -74,6 +74,7 @@ DSH 的对话式短剧导演台插件。用户通过侧边栏「K哥导演台」
 - 任务记录保存在 `<outputsRoot>/quick/jobs.json`，产物写入 `<outputsRoot>/quick/<id>.mp4|png|flac`；结果通过 `/drama-director/file` 播放/下载。
 - 视频：自然语言提示词自动包装为 H3 T2VA 结构，借用 `H3Bridge.buildSpec()` 合成工程参数并调用 h3-studio `/api/run`，跟踪运行进度；当前为文生视频，支持 16:9 / 9:16 / 1:1 与 5/8/10 秒、draft/hd 画质。
 - 图片：Krea 2 Turbo 工作流，1:1 / 3:4 / 4:3 / 16:9，4 步，可指定 seed。
+- 创作模式（v0.2.1）：视频支持 	2va 文生视频、i2v 图生视频（首帧图 → H3 l2va，firstFrame）、multi 多主体（1–4 张参考图 → H3 ef2va，自动生成六段式主体定义）、udio 音生视频（上传 wav/mp3/m4a/flac/ogg + 可选 1–2 张参考图 → H3 ef2va，音频作为 <Audio 1> forced）。参考文件通过 POST /drama-director/quick/upload（25MB 上限）保存到 quick/uploads/，只允许引用该目录中的文件。
 - 音乐：ACE-Step 1.5，10–60 秒，BPM 可调、可填歌词。
 - 防冲突：同一时间只允许一个快速任务；提交前检查 H3 正在渲染、ComfyUI 队列、ACE 配乐与 Breeze Vulkan 占显存；完成后释放 ComfyUI 显存。
 - 默认数据目录：`%PUBLIC%\KGeDirector`（ASCII 安全）；`kitRoot` 可覆盖。

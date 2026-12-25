@@ -157,9 +157,29 @@ export function apply(ctx, config = {}) {
     if (/integrated_multimodal_description\s*:/i.test(p)) return p;
     return `integrated_multimodal_description: ${p}${style ? `. Visual direction: ${style}` : ''}\nsummary: One continuous cinematic shot vividly depicting the moment described above.\noverall_soundscape: Natural ambient sound that belongs to this scene; no spoken dialogue unless explicitly requested.\nnon_diegetic_music: N/A`;
   };
+  const quickUploadRoot = path.join(quickRoot, 'uploads');
+  const quickUploadPath = (p) => {
+    if (!p) return '';
+    const resolved = path.resolve(String(p));
+    const base = path.resolve(quickUploadRoot) + path.sep;
+    if (!resolved.toLowerCase().startsWith(base.toLowerCase())) throw new Error('快速生成的参考文件必须来自快速生成上传目录');
+    if (!fs.existsSync(resolved)) throw new Error('找不到已上传的参考文件：' + path.basename(resolved));
+    return resolved;
+  };
+  const quickRefPromptText = (prompt, count) => {
+    const p = String(prompt || '').trim();
+    if (/subject_definitions\s*:/i.test(p)) return p;
+    const defs = Array.from({ length: count }, (_, i) => `<Subject ${i + 1}> is the primary subject shown in <Picture ${i + 1}>, preserving its identity, face, hair, outfit and distinctive details.`).join('\n');
+    return `subject_definitions:\n${defs}\nsummary: ${p}\nretention_analysis: Keep every <Subject N> visually consistent with its own reference picture throughout the shot; preserve facial identity, hairstyle, clothing and signature attributes.\ndetailed_description: ${p}\noverall_soundscape: Natural ambient sound that belongs to this scene; no spoken dialogue unless explicitly requested.\nnon_diegetic_music: N/A`;
+  };
+  const quickAudioPromptText = (prompt, hasPicture) => {
+    const p = String(prompt || '').trim();
+    if (/subject_definitions\s*:/i.test(p)) return p;
+    return `subject_definitions:\n${hasPicture ? '<Subject 1> is the primary performer shown in <Picture 1>, keeping consistent identity and appearance.\n' : ''}<Audio 1> is the driving audio; lip movement, rhythm, breathing and emotional performance must follow <Audio 1> closely.\nsummary: ${p}\nretention_analysis: Keep the performer identity consistent and strictly follow the timing, syllables and rhythm of <Audio 1>; the final soundtrack uses <Audio 1> forced.\ndetailed_description: ${p}\noverall_soundscape: Forced from <Audio 1>; no extra background music.\nnon_diegetic_music: N/A`;
+  };
   const publicQuick = (q) => ({
     id: q.id, kind: q.kind, status: q.status, progress: q.progress || 0, stage: q.stage || '', prompt: q.prompt,
-    seed: q.seed, model: q.model, mode: q.mode || '', width: q.width, height: q.height, durationSec: q.durationSec,
+    seed: q.seed, model: q.model, mode: q.mode || '', quickMode: q.quickMode || '', width: q.width, height: q.height, durationSec: q.durationSec,
     frames: q.frames, bpm: q.bpm, estimateSec: q.estimateSec || 0, output: q.status === 'done' ? q.output : '', poster: q.poster || '',
     error: q.error || '', createdAt: q.createdAt, finishedAt: q.finishedAt || 0,
   });
@@ -188,9 +208,26 @@ export function apply(ctx, config = {}) {
       const seed = Number.isFinite(Number(args.seed)) && Number(args.seed) !== 0 ? Math.round(Number(args.seed)) : Math.floor(Math.random() * 1000000);
       const out = path.join(quickRoot, q.id + '.mp4');
       const project = { id: 'quick-' + q.id, width: size.width, height: size.height, engineDefaults: { steps: 5, vramBudget: 0 } };
-      const shot = { id: q.id, mode: 't2va', prompt: quickPromptText(args.prompt, args.style), durationSec: seconds, frames, seed, width: size.width, height: size.height };
+      const quickMode = ['t2va', 'i2v', 'multi', 'audio'].includes(args.mode) ? args.mode : 't2va';
+      let shot;
+      if (quickMode === 'i2v') {
+        const firstFrame = quickUploadPath(args.firstFrame);
+        if (!firstFrame) throw new Error('图生视频需要先上传一张首帧图片');
+        shot = { id: q.id, mode: 'fl2va', firstFrame, lastFrame: '', prompt: quickPromptText(args.prompt, args.style), durationSec: seconds, frames, seed, width: size.width, height: size.height };
+      } else if (quickMode === 'multi') {
+        const refs = (Array.isArray(args.refImages) ? args.refImages : []).filter(Boolean).slice(0, 4).map(quickUploadPath);
+        if (!refs.length) throw new Error('多主体模式至少需要上传 1 张主体参考图（建议 2–4 张）');
+        shot = { id: q.id, mode: 'ref2va', refImages: refs, prompt: quickRefPromptText(args.prompt, refs.length), durationSec: seconds, frames, seed, width: size.width, height: size.height, refAudios: [] };
+      } else if (quickMode === 'audio') {
+        const audioRef = quickUploadPath(args.audioRef);
+        if (!audioRef) throw new Error('音生视频需要先上传一段音频（建议 5–15 秒）');
+        const refs = (Array.isArray(args.refImages) ? args.refImages : []).filter(Boolean).slice(0, 2).map(quickUploadPath);
+        shot = { id: q.id, mode: 'ref2va', refImages: refs, refAudios: [audioRef], prompt: quickAudioPromptText(args.prompt, refs.length), durationSec: seconds, frames, seed, width: size.width, height: size.height };
+      } else {
+        shot = { id: q.id, mode: 't2va', prompt: quickPromptText(args.prompt, args.style), durationSec: seconds, frames, seed, width: size.width, height: size.height };
+      }
       const built = await h3.buildSpec(project, shot, { outputPath: out });
-      Object.assign(q, { width: size.width, height: size.height, durationSec: seconds, frames, seed, estimateSec: built.estimateSec, model: 'MiniMax H3 · tela', mode: 't2va' });
+      Object.assign(q, { width: size.width, height: size.height, durationSec: seconds, frames, seed, estimateSec: built.estimateSec, model: 'MiniMax H3 · tela', mode: built.spec.mode, quickMode });
       q.stage = '提交 H3 渲染（首次载入模型可能需要一两分钟）'; saveQuickJobs();
       let result;
       try { result = await h3.run(built.spec); }
@@ -1810,6 +1847,27 @@ export function apply(ctx, config = {}) {
       const body = await readBody(req);
       try { return json(res, 200, { ok: true, job: startQuick(body.kind, body) }); }
       catch (e) { return json(res, 400, { error: String(e.message || e) }); }
+    }
+    if (req.method === 'POST' && sub === '/quick/upload') {
+      let body;
+      try { body = await readBody(req, 36 * 1024 * 1024); }
+      catch (e) { return json(res, 400, { error: '参考文件过大（上限约 25MB）或格式无效' }); }
+      try {
+        const m = /^data:([^;,]+);base64,(.+)$/s.exec(String(body.dataUrl || ''));
+        if (!m) return json(res, 400, { error: '上传内容不是有效的 data URL' });
+        const mime = m[1].toLowerCase();
+        const imageExt = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp', 'image/bmp': '.bmp' };
+        const audioExt = { 'audio/wav': '.wav', 'audio/x-wav': '.wav', 'audio/mpeg': '.mp3', 'audio/mp4': '.m4a', 'audio/x-m4a': '.m4a', 'audio/flac': '.flac', 'audio/x-flac': '.flac', 'audio/ogg': '.ogg' };
+        const ext = body.kind === 'audio' ? audioExt[mime] : imageExt[mime];
+        if (!ext) return json(res, 400, { error: body.kind === 'audio' ? '音频仅支持 wav / mp3 / m4a / flac / ogg' : '图片仅支持 png / jpg / webp / bmp' });
+        const buf = Buffer.from(m[2], 'base64');
+        if (!buf.length) return json(res, 400, { error: '文件内容为空' });
+        if (buf.length > 25 * 1024 * 1024) return json(res, 400, { error: '单个参考文件不能超过 25MB' });
+        fs.mkdirSync(quickUploadRoot, { recursive: true });
+        const out = path.join(quickUploadRoot, 'u' + Date.now().toString(36) + Math.floor(Math.random() * 1000).toString(36) + ext);
+        fs.writeFileSync(out, buf);
+        return json(res, 200, { ok: true, path: out, url: '/drama-director/file?path=' + encodeURIComponent(out), kind: body.kind || 'image', bytes: buf.length });
+      } catch (e) { return json(res, 400, { error: '保存上传文件失败：' + String(e.message || e) }); }
     }
     if (req.method === 'GET' && sub === '/kit') {
       try { return json(res, 200, await kit.status()); }
