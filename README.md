@@ -86,3 +86,8 @@ DeepSeek Harness（DSH）里的 AI 短剧一条龙导演台：从标题和大致
 
 - [docs/DETAIL.md](docs/DETAIL.md)：架构、工具与流程细节
 - 开发答疑 / 更新：关注 B 站 **K哥讲AI**
+
+## 作者
+
+- B站：K哥讲AI
+- 微信：qformatq
