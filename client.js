@@ -512,7 +512,7 @@ window.__ModuleLoader__.load({
       const removeJob = async (job) => {
         try {
           if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
-            if (!window.confirm('删除这条作品？本机生成的视频/图片/音乐文件也会一起删除，不能恢复。')) return;
+            if (!window.confirm('删除这条作品？对应的视频/图片/音乐文件也会一起删除，不能恢复。')) return;
           }
           await postJson('/drama-director/quick/delete', { id: job.id });
           setData((d) => ({ ...d, jobs: (d.jobs || []).filter((x) => x.id !== job.id) }));
@@ -537,6 +537,20 @@ window.__ModuleLoader__.load({
           setCopiedId(job.id);
           setTimeout(() => setCopiedId((cur) => cur === job.id ? '' : cur), 1600);
         } catch (e) { setErr('复制失败：' + String((e && e.message) || e)); }
+      };
+      const reuseAsVideo = (job) => {
+        if (!job || !job.output || job.status !== 'done') return;
+        setErr('');
+        const fileName = String(job.output).split(/[\\/]/).pop() || job.id;
+        if (job.kind === 'image') {
+          const w = Number(job.width) || 0, h = Number(job.height) || 0;
+          const aspect = !w || !h ? '16:9' : Math.abs(w - h) < Math.max(w, h) * 0.08 ? '1:1' : w > h ? '16:9' : '9:16';
+          set({ videoMode: 'i2v', aspect, firstFrame: { path: job.output, url: fileUrl(job.output), name: fileName }, refImages: [], audioRef: null });
+        } else if (job.kind === 'music') {
+          set({ videoMode: 'audio', seconds: 5, firstFrame: null, refImages: [], audioRef: { path: job.output, url: fileUrl(job.output), name: fileName } });
+        } else return;
+        setKind('video');
+        try { const scroller = document.querySelector('.dd-page'); if (scroller) scroller.scrollTo({ top: 0, behavior: 'smooth' }); } catch {}
       };
 
       const field = (label, control) => h('label', { className: 'dd-quick-field' }, h('span', null, label), control);
@@ -593,7 +607,7 @@ window.__ModuleLoader__.load({
           kind === 'video' && s.quality === 'uhd' ? h('div', { className: 'dd-quick-warn' }, '超清 1080P：16:9 输出 1920×1088（9:16 为 1152×2048、1:1 为 1440×1440）。该画质对显存容量与生成时间要求更高，建议先用 5 秒试跑，确认效果后再生成超清成片。') : null,
           err ? h('div', { className: 'dd-quick-err' }, err) : null,
           h('div', { className: 'dd-quick-submitrow' },
-            h('span', { className: 'dd-quick-hint' }, uploadBusy ? '正在上传参考文件…' : data.active ? '已有生成任务正在处理，完成后将自动更新' : 'Ctrl / ⌘ + Enter 可快速提交 · 在本机推理，不消耗积分'),
+            h('span', { className: 'dd-quick-hint' }, uploadBusy ? '正在上传参考文件…' : data.active ? '已有生成任务正在处理，完成后将自动更新' : 'Ctrl / ⌘ + Enter 可快速提交'),
             h('button', { type: 'button', className: 'dd-quick-submit', disabled: busy || !!uploadBusy || data.active || !prompt.trim(), onClick: submit },
               uploadBusy ? '上传中…' : busy || data.active ? '生成中…' : kind === 'video' ? '生成视频' : kind === 'image' ? '生成图片' : '生成音乐'))),
         h('div', { className: 'dd-quick-historyhead' }, h('h3', null, '最近作品'), h('span', null, '生成结果自动保存在本机 · 最多显示最近 24 条')),
@@ -616,7 +630,7 @@ window.__ModuleLoader__.load({
                 h('div', { className: 'dd-quick-progress-top' }, h('strong', null, label + ' · ' + (job.stage || '生成中')), h('span', { className: 'dd-quick-elapsed' }, `已用时 ${fmtQuickClock(elapsedSec)}`)),
                 h('div', { className: 'dd-quick-progressbar' + (estimateSec ? '' : ' is-indeterminate') }, h('div', estimateSec ? { style: { width: timePct + '%' } } : null)),
                 h('div', { className: 'dd-quick-progress-foot' },
-                  h('span', { className: 'dd-quick-progress-note' }, estimateSec ? `预计约 ${fmtQuickDur(estimateSec)}（按预估耗时显示进度条，实际以完成为准） · 生成在后台继续，可切换其他页面` : '正在本机处理，请稍候… · 生成在后台继续，可切换其他页面'),
+                  h('span', { className: 'dd-quick-progress-note' }, estimateSec ? `预计约 ${fmtQuickDur(estimateSec)}（按预估耗时显示进度条，实际以完成为准） · 生成在后台继续，可切换其他页面` : '正在处理，请稍候… · 生成在后台继续，可切换其他页面'),
                   h('button', { type: 'button', className: 'dd-quick-stop', disabled: cancelBusy || job.stage === '正在停止…', onClick: () => cancelJob(job) }, cancelBusy || job.stage === '正在停止…' ? '正在停止…' : '停止生成'))) : null,
               job.status === 'error' ? h('div', { className: 'dd-quick-errorbox' }, h('strong', null, label + ' · 没有生成成功'), h('span', null, job.error || '未知错误')) : null,
               job.status === 'cancelled' ? h('div', { className: 'dd-quick-cancelled' }, h('strong', null, label + ' · 已停止生成'), h('span', null, '本次没有保存产物，可以修改提示词或参数后重新提交。')) : null),
@@ -626,6 +640,7 @@ window.__ModuleLoader__.load({
               h('div', { className: 'dd-quick-meta' }, h('span', null, job.model || ''), h('span', null, meta), job.finishedAt ? h('span', { className: 'dd-quick-duration' }, `耗时 ${fmtQuickDur(elapsedSec)}`) : null),
               job.status !== 'running' && job.status !== 'queued' ? h('div', { className: 'dd-quick-actions' },
                 job.status === 'done' && job.output ? h('a', { className: 'dd-btn dd-btn-sm', href: fileUrl(job.output) + '&download=1', download: true }, '下载到本地') : null,
+                job.status === 'done' && job.output && (job.kind === 'image' || job.kind === 'music') ? h('button', { className: 'dd-btn dd-btn-sm dd-quick-tovideo', type: 'button', title: job.kind === 'image' ? '用这张图片进入图生视频' : '用这段音乐进入音生视频', onClick: () => reuseAsVideo(job) }, '生成视频') : null,
                 h('button', { className: 'dd-btn dd-btn-sm dd-quick-copy', type: 'button', onClick: () => copyJobPrompt(job) }, copiedId === job.id ? '已复制' : '复制提示词'),
                 h('button', { className: 'dd-btn dd-btn-sm dd-quick-del', type: 'button', onClick: () => removeJob(job) }, '删除')) : null));
         })) : h('div', { className: 'dd-quick-empty' }, h('strong', null, '暂无作品'), h('span', null, '在上方选择创作类型并填写描述，提交后生成结果会显示在这里。')),
@@ -634,7 +649,7 @@ window.__ModuleLoader__.load({
         h('div', { className: 'dd-quick-hero' },
           h('div', { className: 'dd-kicker' }, 'QUICK STUDIO  /  本地单次生成'),
           h('h2', null, '想拍什么，直接生成'),
-          h('p', null, '无需创建项目，输入描述即可在本机生成视频、图片或音乐；结果自动保存在最近作品，可直接预览和管理。')),
+          h('p', null, '无需创建项目，输入描述即可生成视频、图片或音乐；结果自动保存在最近作品，可直接预览和管理。')),
         form);
     }
 
@@ -1952,7 +1967,7 @@ window.__ModuleLoader__.load({
 .dd-dirwrap { display: inline-flex; align-items: center; gap: 4px; }
 
 /* ============================================================
-   K哥导演台 · OpenFilm design layer
+   K哥导演台 · 视觉主题层
    Near-black stage / warm-white type / one mint accent / one soft blue glow.
    Tokens are scoped to .dd-page so DSH's own chrome is untouched.
    ============================================================ */
@@ -2188,6 +2203,8 @@ video.dd-quick-media { max-height: 390px; aspect-ratio: 16 / 9; }
 .dd-quick-actions { display: flex; gap: 8px; margin-top: 2px; }
 .dd-quick-del { color: var(--kg-muted); }
 .dd-quick-del:hover { color: #e28b7a; border-color: rgba(226, 139, 122, .5); background: rgba(226, 139, 122, .06); }
+.dd-quick-tovideo { color: var(--kg-accent); border-color: rgba(143, 211, 200, .45); background: var(--kg-accent-fill); }
+.dd-quick-tovideo:hover { color: #061512; background: var(--kg-accent); border-color: var(--kg-accent); }
 .dd-quick-empty { border: 1px dashed var(--kg-line); border-radius: 16px; padding: 34px 24px; display: flex; flex-direction: column; gap: 6px; align-items: center; text-align: center; }
 .dd-quick-empty strong { font-size: 15px; color: var(--kg-fg); }
 .dd-quick-empty span { font-size: 12.5px; color: var(--kg-muted); }

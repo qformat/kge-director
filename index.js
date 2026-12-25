@@ -161,8 +161,8 @@ export function apply(ctx, config = {}) {
   const quickUploadPath = (p) => {
     if (!p) return '';
     const resolved = path.resolve(String(p));
-    const base = path.resolve(quickUploadRoot) + path.sep;
-    if (!resolved.toLowerCase().startsWith(base.toLowerCase())) throw new Error('快速生成的参考文件必须来自快速生成上传目录');
+    const base = path.resolve(quickRoot) + path.sep;
+    if (!resolved.toLowerCase().startsWith(base.toLowerCase())) throw new Error('参考文件必须来自快速生成目录');
     if (!fs.existsSync(resolved)) throw new Error('找不到已上传的参考文件：' + path.basename(resolved));
     return resolved;
   };

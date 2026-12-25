@@ -61,7 +61,7 @@
    - 手动复核：`drama_render.cut_check {projectId, shotId?}`；只校验分组镜头。`drama_shots.check` 也显示组信息/切点提示。
 4. 交付/合成前：`drama_shots.check {projectId}` → 看 `groupErrors/groupWarnings/groupMissing/fl2vaAlignMissing/fl2vaMissingFirstFrame/pace.warnings/continuity/assetErrors`。
 5. 合成：`drama_music.generate`（可选整段 BGM）→ `drama_assemble.run`；若用组内对白/字幕，SRT cue 应在实测切点上微调（`actualCutsSec` 与 `cutDeltasSec` 在 shot 上）。
-6. 片名/黑体字不要塞给 H3 生成（容易乱码/被当画面文字）；用后期 ASS/OpenFilm 叠加（`No subtitles, no on-screen text` 写进 prompt）。
+6. 片名/黑体字不要塞给 H3 生成（容易乱码/被当画面文字）；用后期字幕叠加（`No subtitles, no on-screen text` 写进 prompt）。
 
 ## 4. 两次样片的实测结论
 
@@ -105,15 +105,9 @@
 - **道具连续性**：`propState` 每镜/每组必填；参考图会带道具（手机/自拍杆/伞/刀）。掉落/丢失后的镜头：换空手/无道具参考图（例：c11-empty-bust/full）或改 t2va；prompt 明写 `no phone, no selfie stick, no ring light anywhere in frame`；关键掉落入镜（insert）单独一镜，不要和坐倒/挣扎合一起。
 - **对白/对白镜**：一段对白可拆成听者反应（画外音延续）而不是每个说话人都给正面近景；多人群众七嘴八舌用同框2–3人（说话人先后）+ 背景点头/画外声叠入，不要每人一条孤立单人镜轮着念，否则字幕/画外关系会变成“自问自答”。H3 一镜多人轮流说话更易乱，可拆成 2–3 个同框/过场镜或用 TTS 多声道叠入。
 
-## 7. 成本参考（RTX 3060 12G）
+## 7. 耗时提示
 
-| 模式/分辨率 | 帧数 | 实测 |
-|---|---:|---:|
-| t2va 1280×736 多镜 5 Shot | 260f/10.833s | 423–429s（约7min） |
-| fl2va 1280×736 单镜 | 107f/4.458s | 156s（约2.6min） |
-| fl2va 1280×736 多镜 5 Shot | 260f/10.833s | 459s（约7.6min） |
-| ref2va 864×1536 多镜 4 Shot | 345f/14.375s | 约22.5min（注意：长组成本非线性） |
-| ref2va 864×1536 单镜 | ~90–107f | 约3–4.5min（v2 实测） |
+- 生成耗时随显卡性能、模型档位、分辨率、帧数与镜头组数变化，实际耗时以本机运行为准。
+- 一般来说 8–12 秒的镜头组耗时较平衡；14.375 秒长组只在必须一条连续镜头时使用。
+- 提交前以工具返回的预计耗时（estimateSec）为准。
 
-- 8–12s 组是甜点；14.375s 组只在必须一次成的连续段使用。
-- 成品如果最后 AI 执行动作不是你要的结尾（例：泰坦没倒/道具出现），优先加一条 FL2VA 尾帧续写单镜改尾态，不要整片重抽。
