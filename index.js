@@ -151,7 +151,7 @@ export function apply(ctx, config = {}) {
   for (const q of quickJobs) if (q.status === 'running' || q.status === 'queued') { q.status = 'error'; q.error = 'DSH 重新加载，任务已中断；请重新提交'; q.finishedAt = Date.now(); }
   if (quickJobs.length) saveQuickJobs();
 
-  const quickAspectSize = (aspect, quality) => qualitySize(aspect === '9:16' ? '9:16' : aspect === '1:1' ? '1:1' : '16:9', quality === 'draft' ? 'draft' : 'hd');
+  const quickAspectSize = (aspect, quality) => qualitySize(aspect === '9:16' ? '9:16' : aspect === '1:1' ? '1:1' : '16:9', quality === 'draft' ? 'draft' : quality === 'uhd' ? 'uhd' : 'hd');
   const quickPromptText = (prompt, style) => {
     const p = String(prompt || '').trim();
     if (/integrated_multimodal_description\s*:/i.test(p)) return p;
@@ -202,7 +202,7 @@ export function apply(ctx, config = {}) {
       if (cq) throw new Error('ComfyUI 队列里已有任务（生图/配乐/修图），稍后再试');
       try { await comfy.free(); } catch {}
       const aspect = args.aspect === '9:16' || args.aspect === '1:1' ? args.aspect : '16:9';
-      const quality = args.quality === 'draft' ? 'draft' : 'hd';
+      const quality = args.quality === 'draft' ? 'draft' : args.quality === 'uhd' ? 'uhd' : 'hd';
       const size = quickAspectSize(aspect, quality);
       const seconds = Math.max(3, Math.min(10, Math.round(Number(args.durationSec) || 5)));
       const frames = roundFrames(seconds * 24) || 124;

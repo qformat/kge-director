@@ -561,7 +561,7 @@ window.__ModuleLoader__.load({
               field('模型', h('div', { className: 'dd-quick-static' }, 'MiniMax H3 · 本地 tela')),
               field('创作模式', select(s.videoMode || 't2va', QUICK_VIDEO_MODES, (v) => set({ videoMode: v, firstFrame: null, refImages: [], audioRef: null }))),
               field('画面比例', select(s.aspect, [['16:9', '16:9 横屏'], ['9:16', '9:16 竖屏'], ['1:1', '1:1 方形']], (v) => set({ aspect: v }))),
-              field('画质', select(s.quality, [['draft', '快速出片'], ['hd', '高清']], (v) => set({ quality: v }))),
+              field('画质', select(s.quality, [['draft', '快速出片'], ['hd', '高清'], ['uhd', '超清 1080P']], (v) => set({ quality: v }))),
               field('视频秒数', select(String(s.seconds), [['5', '5 秒'], ['8', '8 秒'], ['10', '10 秒']], (v) => set({ seconds: v }))),
               field('seed（可空）', h('input', { type: 'number', className: 'dd-quick-input', placeholder: '随机', value: s.seed, onChange: (e) => set({ seed: e.target.value }) }))) : null,
             kind === 'image' ? h('span', { className: 'dd-quick-fields' },
@@ -590,6 +590,7 @@ window.__ModuleLoader__.load({
               s.refImages.length ? h('div', { className: 'dd-quick-attachments' }, s.refImages.map((x, i) => h('div', { key: x.path, className: 'dd-quick-attachment' }, h('img', { src: x.url, alt: x.name }), h('span', null, `参考图${i + 1}`), h('button', { type: 'button', title: '移除', onClick: () => setS((v) => ({ ...v, refImages: v.refImages.filter((y) => y.path !== x.path) })) }, '×')))) : null,
               h('span', { className: 'dd-quick-attach-note' }, '建议上传 5–15 秒清晰人声/歌曲（wav/flac 更稳）；音频作为 <Audio 1> forced，驱动口型与节奏。')) : null,
           ) : null,
+          kind === 'video' && s.quality === 'uhd' ? h('div', { className: 'dd-quick-warn' }, '超清 1080P：16:9 输出 1920×1088（9:16 为 1152×2048、1:1 为 1440×1440）。12GB 显卡会明显更慢、显存压力更大；建议先用 5 秒试跑，预览满意后再出超清。') : null,
           err ? h('div', { className: 'dd-quick-err' }, err) : null,
           h('div', { className: 'dd-quick-submitrow' },
             h('span', { className: 'dd-quick-hint' }, uploadBusy ? '正在上传参考文件到本机…' : data.active ? '本地 GPU 正在处理上一条任务，完成后自动更新' : 'Ctrl / ⌘ + Enter 快速提交 · 本地生成不扣积分，只花一点时间'),
@@ -2130,6 +2131,7 @@ window.__ModuleLoader__.load({
 .dd-quick-input { width: 106px; }
 .dd-quick-lyrics { width: 240px; }
 .dd-quick-err { color: #e28b7a; font-size: 12.5px; margin-top: 12px; line-height: 1.6; }
+.dd-quick-warn { margin-top: 12px; border: 1px solid rgba(216, 193, 147, .35); background: rgba(216, 193, 147, .06); color: #d8c193; border-radius: 12px; padding: 8px 12px; font-size: 11.5px; line-height: 1.65; }
 .dd-quick-submitrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 18px; }
 .dd-quick-hint { font-size: 11.5px; color: var(--kg-muted); }
 .dd-quick-submit { border: 1px solid var(--kg-accent); background: var(--kg-accent); color: #061512; border-radius: 12px; padding: 10px 24px; font-family: inherit; font-size: 13.5px; font-weight: 800; letter-spacing: .04em; cursor: pointer; transition: background-color .18s ease, transform .18s ease; }
