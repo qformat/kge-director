@@ -78,3 +78,4 @@ DSH 的对话式短剧导演台插件。用户通过侧边栏「K哥导演台」
 - 音乐：ACE-Step 1.5，10–60 秒，BPM 可调、可填歌词。
 - 防冲突：同一时间只允许一个快速任务；提交前检查 H3 正在渲染、ComfyUI 队列、ACE 配乐与 Breeze Vulkan 占显存；完成后释放 ComfyUI 显存。
 - 默认数据目录：`%PUBLIC%\KGeDirector`（ASCII 安全）；`kitRoot` 可覆盖。
+- 删除：POST /drama-director/quick/delete {id} 删除非运行中的作品记录；只清理位于 quick 输出目录内的产物文件，不碰项目或上传参考图。

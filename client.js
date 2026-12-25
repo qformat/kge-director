@@ -490,6 +490,16 @@ window.__ModuleLoader__.load({
         } catch (e) { setErr(String((e && e.message) || e)); }
         finally { setBusy(false); }
       };
+      const removeJob = async (job) => {
+        try {
+          if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
+            if (!window.confirm('删除这条作品？本机生成的视频/图片/音乐文件也会一起删除，不能恢复。')) return;
+          }
+          await postJson('/drama-director/quick/delete', { id: job.id });
+          setData((d) => ({ ...d, jobs: (d.jobs || []).filter((x) => x.id !== job.id) }));
+          setErr(''); setTick((v) => v + 1);
+        } catch (e) { setErr(String((e && e.message) || e)); }
+      };
 
       const field = (label, control) => h('label', { className: 'dd-quick-field' }, h('span', null, label), control);
       const select = (value, values, onChange) => h('select', { value, onChange: (e) => onChange(e.target.value) }, values.map(([v, label]) => h('option', { key: v, value: v }, label)));
@@ -569,7 +579,9 @@ window.__ModuleLoader__.load({
               h('div', { className: 'dd-quick-job-head' }, h('span', { className: 'dd-quick-kind' }, label), h('span', { className: 'dd-quick-status is-' + job.status }, job.status === 'done' ? '已完成' : job.status === 'running' ? '生成中' : job.status === 'queued' ? '排队中' : '失败'), h('span', { className: 'dd-quick-time' }, fmtQuickTime(job.createdAt))),
               h('p', { className: 'dd-quick-job-prompt' }, job.prompt),
               h('div', { className: 'dd-quick-meta' }, h('span', null, job.model || ''), h('span', null, meta)),
-              job.status === 'done' && job.output ? h('div', { className: 'dd-quick-actions' }, h('a', { className: 'dd-btn dd-btn-sm', href: fileUrl(job.output) + '&download=1', download: true }, '下载到本地')) : null));
+              job.status !== 'running' && job.status !== 'queued' ? h('div', { className: 'dd-quick-actions' },
+                job.status === 'done' && job.output ? h('a', { className: 'dd-btn dd-btn-sm', href: fileUrl(job.output) + '&download=1', download: true }, '下载到本地') : null,
+                h('button', { className: 'dd-btn dd-btn-sm dd-quick-del', type: 'button', onClick: () => removeJob(job) }, '删除')) : null));
         })) : h('div', { className: 'dd-quick-empty' }, h('strong', null, '还没有作品'), h('span', null, '写一句想法，点上面的按钮，一条本地生成的视频/图片/音乐就会出现这里。')),
       );
       return h('div', { className: 'dd-quick-wrap' },
@@ -2111,6 +2123,8 @@ video.dd-quick-media { max-height: 390px; aspect-ratio: 16 / 9; }
 .dd-quick-job-prompt { margin: 0; font-size: 12.5px; color: var(--kg-fg); line-height: 1.65; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .dd-quick-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--kg-muted); font-size: 11px; }
 .dd-quick-actions { display: flex; gap: 8px; margin-top: 2px; }
+.dd-quick-del { color: var(--kg-muted); }
+.dd-quick-del:hover { color: #e28b7a; border-color: rgba(226, 139, 122, .5); background: rgba(226, 139, 122, .06); }
 .dd-quick-empty { border: 1px dashed var(--kg-line); border-radius: 16px; padding: 34px 24px; display: flex; flex-direction: column; gap: 6px; align-items: center; text-align: center; }
 .dd-quick-empty strong { font-size: 15px; color: var(--kg-fg); }
 .dd-quick-empty span { font-size: 12.5px; color: var(--kg-muted); }

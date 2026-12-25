@@ -1848,6 +1848,25 @@ export function apply(ctx, config = {}) {
       try { return json(res, 200, { ok: true, job: startQuick(body.kind, body) }); }
       catch (e) { return json(res, 400, { error: String(e.message || e) }); }
     }
+    if (req.method === 'POST' && sub === '/quick/delete') {
+      try {
+        const body = await readBody(req);
+        const idx = quickJobs.findIndex((q) => q.id === body.id);
+        if (idx < 0) return json(res, 404, { error: '这条作品记录不存在（可能已经删除）' });
+        const q = quickJobs[idx];
+        if (q.status === 'running' || q.status === 'queued') return json(res, 409, { error: '任务正在生成，等它结束或失败后才能删除' });
+        if (q.output) {
+          const resolved = path.resolve(String(q.output));
+          const base = path.resolve(quickRoot) + path.sep;
+          if (resolved.toLowerCase().startsWith(base.toLowerCase())) {
+            try { fs.rmSync(resolved, { force: true }); } catch {}
+          }
+        }
+        quickJobs.splice(idx, 1);
+        saveQuickJobs();
+        return json(res, 200, { ok: true, id: q.id, removedFile: q.output || '' });
+      } catch (e) { return json(res, 400, { error: String(e.message || e) }); }
+    }
     if (req.method === 'POST' && sub === '/quick/upload') {
       let body;
       try { body = await readBody(req, 36 * 1024 * 1024); }
