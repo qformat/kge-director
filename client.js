@@ -435,6 +435,7 @@ window.__ModuleLoader__.load({
       const [busy, setBusy] = useState(false);
       const [uploadBusy, setUploadBusy] = useState('');
       const [cancelBusy, setCancelBusy] = useState(false);
+      const [copiedId, setCopiedId] = useState('');
       const [tick, setTick] = useState(0);
       const [nowMs, setNowMs] = useState(Date.now());
       const set = (patch) => setS((v) => ({ ...v, ...patch }));
@@ -528,6 +529,15 @@ window.__ModuleLoader__.load({
         } catch (e) { setErr(String((e && e.message) || e)); }
         finally { setCancelBusy(false); }
       };
+      const copyJobPrompt = async (job) => {
+        const text = String(job.prompt || '');
+        if (!text) return;
+        try {
+          await navigator.clipboard.writeText(text);
+          setCopiedId(job.id);
+          setTimeout(() => setCopiedId((cur) => cur === job.id ? '' : cur), 1600);
+        } catch (e) { setErr('复制失败：' + String((e && e.message) || e)); }
+      };
 
       const field = (label, control) => h('label', { className: 'dd-quick-field' }, h('span', null, label), control);
       const select = (value, values, onChange) => h('select', { value, onChange: (e) => onChange(e.target.value) }, values.map(([v, label]) => h('option', { key: v, value: v }, label)));
@@ -615,6 +625,7 @@ window.__ModuleLoader__.load({
               h('div', { className: 'dd-quick-meta' }, h('span', null, job.model || ''), h('span', null, meta), job.finishedAt ? h('span', { className: 'dd-quick-duration' }, `耗时 ${fmtQuickDur(elapsedSec)}`) : null),
               job.status !== 'running' && job.status !== 'queued' ? h('div', { className: 'dd-quick-actions' },
                 job.status === 'done' && job.output ? h('a', { className: 'dd-btn dd-btn-sm', href: fileUrl(job.output) + '&download=1', download: true }, '下载到本地') : null,
+                h('button', { className: 'dd-btn dd-btn-sm dd-quick-copy', type: 'button', onClick: () => copyJobPrompt(job) }, copiedId === job.id ? '已复制' : '复制提示词'),
                 h('button', { className: 'dd-btn dd-btn-sm dd-quick-del', type: 'button', onClick: () => removeJob(job) }, '删除')) : null));
         })) : h('div', { className: 'dd-quick-empty' }, h('strong', null, '还没有作品'), h('span', null, '写一句想法，点上面的按钮，一条本地生成的视频/图片/音乐就会出现这里。')),
       );

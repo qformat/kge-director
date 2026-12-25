@@ -1,6 +1,6 @@
 {
   "name": "@local/drama-director",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "private": true,
   "type": "module",
   "description": "K哥导演台：AI 短剧一条龙导演台。标题/简介 → 剧本、角色音色库、分镜、MiniMax-H3 生成、配乐与成片；内置引擎/模型套件管家。",
