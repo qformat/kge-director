@@ -39,6 +39,7 @@ window.__ModuleLoader__.load({
       'kit.required': '必需', 'kit.optional': '可选', 'kit.ready': '就绪', 'kit.missing': '未安装', 'kit.partial': '部分就绪',
       'kit.checking': '体检中…', 'kit.license': '模型与引擎不随插件分发；下载前请阅读各自许可证。', 'kit.finished': '下载完成，已校验文件大小',
       'kit.failed': '下载失败', 'kit.manual': '下载源尚未接入', 'kit.done': '已完成',
+      'nav.quick': '快速生成', 'nav.project': '导演台 · 项目', 'nav.kit': '套件管家',
       'new.name': '剧名', 'new.namePh': '例如：重生回到高考前',
       'new.synopsis': '大致内容', 'new.synopsisPh': '一句话故事：主角 + 目标 + 阻碍。',
       'new.genre': '题材（可多选）', 'new.tone': '基调', 'new.audience': '受众', 'new.aspect': '画幅',
@@ -164,6 +165,7 @@ window.__ModuleLoader__.load({
       'kit.required': 'Required', 'kit.optional': 'Optional', 'kit.ready': 'Ready', 'kit.missing': 'Missing', 'kit.partial': 'Partial',
       'kit.checking': 'Checking…', 'kit.license': 'Models and engines are not distributed with the plugin. Read each license before downloading.', 'kit.finished': 'Download complete, size verified',
       'kit.failed': 'Download failed', 'kit.manual': 'Download source not connected yet', 'kit.done': 'Done',
+      'nav.quick': 'Quick Studio', 'nav.project': 'Director · Projects', 'nav.kit': 'Engine Kit',
       'new.name': 'Title', 'new.namePh': 'e.g. Reborn Before the Exam',
       'new.synopsis': 'Rough idea', 'new.synopsisPh': 'One line: protagonist + goal + obstacle.',
       'new.genre': 'Genre (multi)', 'new.tone': 'Tone', 'new.audience': 'Audience', 'new.aspect': 'Aspect',
@@ -391,6 +393,129 @@ window.__ModuleLoader__.load({
       if (v >= 1024) return (v / 1024).toFixed(1) + ' KB';
       return v + ' B';
     };
+
+    /* ------------------------------------------------------ quick studio */
+
+    const QUICK_KINDS = [
+      { id: 'video', label: '创作视频', sub: 'MiniMax H3 · 本地 tela', ph: '想拍一条什么样的视频？例如：黄昏的海边码头，一只橘猫慵懒地伸了个懒腰，镜头缓缓推近，海风轻拂，远处有轮船的汽笛声。' },
+      { id: 'image', label: '创作图片', sub: 'Krea 2 Turbo · 本地 ComfyUI', ph: '想要一张什么样的画面？例如：雨后的江南小巷，青石板路反着暖色灯光，一位撑着油纸伞的红衣女子回眸，电影感，浅景深。' },
+      { id: 'music', label: '创作音乐', sub: 'ACE-Step 1.5 · 本地 ComfyUI', ph: '用英文 tags 描述音乐，例如：epic cinematic orchestral score, dark heroic, 90 bpm, low brass, taiko drums, racing strings, instrumental, no vocals' },
+    ];
+    const QUICK_EXAMPLES = {
+      video: ['一只橘猫在夕阳下的屋顶伸懒腰，镜头缓缓推近，暖金色光线，远处城市虚化。', '雨夜霓虹街道，一位穿黑色长风衣的女子撑伞走过水洼，镜头低角度跟拍，电影感，冷蓝色调。'],
+      image: ['雨后的江南小巷，青石板路反着暖色灯光，撑油纸伞的红衣女子回眸，电影感，浅景深。', '白色背景上的产品静物：一瓶磨砂玻璃香水，柔和的侧逆光，高级质感，极简构图。'],
+      music: ['epic cinematic orchestral score, dark heroic, 90 bpm, low brass, taiko drums, racing strings, instrumental, no vocals', 'warm lo-fi hip hop, mellow electric piano, soft vinyl crackle, relaxed night mood, 82 bpm, instrumental'],
+    };
+
+    function fmtQuickTime(n) {
+      try { return new Date(n).toLocaleTimeString('zh-CN', { hour12: false, hour: '2-digit', minute: '2-digit' }); } catch { return ''; }
+    }
+
+    function QuickPanel({ t }) {
+      const [kind, setKind] = useState('video');
+      const [prompts, setPrompts] = useState({ video: '', image: '', music: '' });
+      const prompt = prompts[kind] || '';
+      const setPrompt = (value) => setPrompts((p) => ({ ...p, [kind]: value }));
+      const [s, setS] = useState({ aspect: '16:9', quality: 'hd', seconds: 5, seed: '', imgAspect: '1:1', duration: 20, bpm: 90, lyrics: '' });
+      const [data, setData] = useState({ jobs: [], active: false });
+      const [err, setErr] = useState('');
+      const [busy, setBusy] = useState(false);
+      const [tick, setTick] = useState(0);
+      const set = (patch) => setS((v) => ({ ...v, ...patch }));
+      const cur = QUICK_KINDS.find((k) => k.id === kind) || QUICK_KINDS[0];
+
+      useEffect(() => {
+        let alive = true;
+        let timer = null;
+        const load = async () => {
+          try { const d = await getJson('/drama-director/quick/jobs'); if (!alive) return; setData(d); if (d.active) timer = setTimeout(load, 1800); else timer = setTimeout(load, 5000); }
+          catch { if (alive) timer = setTimeout(load, 5000); }
+        };
+        load();
+        return () => { alive = false; if (timer) clearTimeout(timer); };
+      }, [kind, tick]);
+
+      const submit = async () => {
+        if (!prompt.trim() || busy || data.active) return;
+        setBusy(true); setErr('');
+        try {
+          const body = { kind, prompt: prompt.trim(), seed: s.seed === '' ? 0 : Number(s.seed) };
+          if (kind === 'video') Object.assign(body, { aspect: s.aspect, quality: s.quality, durationSec: Number(s.seconds) });
+          if (kind === 'image') Object.assign(body, { aspect: s.imgAspect });
+          if (kind === 'music') Object.assign(body, { durationSec: Number(s.duration), bpm: Number(s.bpm), lyrics: s.lyrics });
+          await postJson('/drama-director/quick/generate', body);
+          setTick((v) => v + 1);
+        } catch (e) { setErr(String((e && e.message) || e)); }
+        finally { setBusy(false); }
+      };
+
+      const field = (label, control) => h('label', { className: 'dd-quick-field' }, h('span', null, label), control);
+      const select = (value, values, onChange) => h('select', { value, onChange: (e) => onChange(e.target.value) }, values.map(([v, label]) => h('option', { key: v, value: v }, label)));
+
+      const form = h('div', { className: 'dd-quick-form' },
+        h('div', { className: 'dd-quick-card' },
+          h('div', { className: 'dd-quick-types' }, QUICK_KINDS.map((k) => h('button', {
+            key: k.id, type: 'button', className: 'dd-quick-type' + (kind === k.id ? ' is-on' : ''), onClick: () => { setKind(k.id); setErr(''); },
+          }, h('span', { className: 'dd-quick-type-name' }, k.label), h('span', { className: 'dd-quick-type-sub' }, k.sub)))),
+          h('textarea', {
+            className: 'dd-quick-prompt', value: prompt, onChange: (e) => setPrompt(e.target.value), placeholder: cur.ph, maxLength: 6000, rows: kind === 'music' ? 4 : 5,
+            onKeyDown: (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); submit(); } },
+          }),
+          h('div', { className: 'dd-quick-examples' }, h('span', null, '试试：'), QUICK_EXAMPLES[kind].map((p, i) => h('button', { key: i, type: 'button', className: 'dd-quick-example', onClick: () => setPrompt(p) }, p.length > 34 ? p.slice(0, 34) + '…' : p))),
+          h('div', { className: 'dd-quick-fields' },
+            kind === 'video' ? h('span', { className: 'dd-quick-fields' },
+              field('模型', h('div', { className: 'dd-quick-static' }, 'MiniMax H3 · 本地 tela')),
+              field('创作模式', h('div', { className: 'dd-quick-static' }, '文生视频 · 带环境声')),
+              field('画面比例', select(s.aspect, [['16:9', '16:9 横屏'], ['9:16', '9:16 竖屏'], ['1:1', '1:1 方形']], (v) => set({ aspect: v }))),
+              field('画质', select(s.quality, [['draft', '快速出片'], ['hd', '高清']], (v) => set({ quality: v }))),
+              field('视频秒数', select(String(s.seconds), [['5', '5 秒'], ['8', '8 秒'], ['10', '10 秒']], (v) => set({ seconds: v }))),
+              field('seed（可空）', h('input', { type: 'number', className: 'dd-quick-input', placeholder: '随机', value: s.seed, onChange: (e) => set({ seed: e.target.value }) }))) : null,
+            kind === 'image' ? h('span', { className: 'dd-quick-fields' },
+              field('模型', h('div', { className: 'dd-quick-static' }, 'Krea 2 Turbo · 本地 ComfyUI')),
+              field('画面比例', select(s.imgAspect, [['1:1', '1:1 方形'], ['3:4', '3:4 竖图'], ['4:3', '4:3 横图'], ['16:9', '16:9 横屏']], (v) => set({ imgAspect: v }))),
+              field('seed（可空）', h('input', { type: 'number', className: 'dd-quick-input', placeholder: '随机', value: s.seed, onChange: (e) => set({ seed: e.target.value }) }))) : null,
+            kind === 'music' ? h('span', { className: 'dd-quick-fields' },
+              field('模型', h('div', { className: 'dd-quick-static' }, 'ACE-Step 1.5 · 本地 ComfyUI')),
+              field('时长', select(String(s.duration), [['10', '10 秒'], ['20', '20 秒'], ['30', '30 秒'], ['45', '45 秒'], ['60', '60 秒']], (v) => set({ duration: v }))),
+              field('BPM', h('input', { type: 'number', className: 'dd-quick-input', min: 30, max: 240, value: s.bpm, onChange: (e) => set({ bpm: e.target.value }) })),
+              field('歌词（可空）', h('input', { type: 'text', className: 'dd-quick-input dd-quick-lyrics', placeholder: '纯器乐可留空；填歌词会生成带人声歌曲', value: s.lyrics, onChange: (e) => set({ lyrics: e.target.value }) }))) : null,
+          ),
+          err ? h('div', { className: 'dd-quick-err' }, err) : null,
+          h('div', { className: 'dd-quick-submitrow' },
+            h('span', { className: 'dd-quick-hint' }, data.active ? '本地 GPU 正在处理上一条任务，完成后自动更新' : 'Ctrl / ⌘ + Enter 快速提交 · 本地生成不扣积分，只花一点时间'),
+            h('button', { type: 'button', className: 'dd-quick-submit', disabled: busy || data.active || !prompt.trim(), onClick: submit },
+              busy || data.active ? '生成中…' : kind === 'video' ? '生成视频' : kind === 'image' ? '生成图片' : '生成音乐'))),
+        h('div', { className: 'dd-quick-historyhead' }, h('h3', null, '最近作品'), h('span', null, '生成结果自动保存在本机 · 最多显示最近 24 条')),
+        data.jobs.length ? h('div', { className: 'dd-quick-grid' }, data.jobs.map((job) => {
+          const running = job.status === 'running' || job.status === 'queued';
+          const label = job.kind === 'video' ? '视频' : job.kind === 'image' ? '图片' : '音乐';
+          const meta = job.kind === 'video' ? `${job.width || '—'}×${job.height || '—'} · ${job.durationSec || '—'} 秒 · seed ${job.seed ?? '—'}`
+            : job.kind === 'image' ? `${job.width || '—'}×${job.height || '—'} · seed ${job.seed ?? '—'}`
+              : `${job.durationSec || '—'} 秒 · ${job.bpm || '—'} BPM · seed ${job.seed ?? '—'}`;
+          return h('article', { key: job.id, className: 'dd-quick-job is-' + job.status },
+            h('div', { className: 'dd-quick-result' },
+              job.output && job.status === 'done' && job.kind === 'image' ? h('img', { className: 'dd-quick-media', src: fileUrl(job.output), alt: job.prompt }) : null,
+              job.output && job.status === 'done' && job.kind === 'video' ? h('video', { className: 'dd-quick-media', src: fileUrl(job.output), controls: true, preload: 'metadata' }) : null,
+              job.output && job.status === 'done' && job.kind === 'music' ? h('div', { className: 'dd-quick-audio' }, h('div', { className: 'dd-quick-wave' }, '♪'), h('audio', { src: fileUrl(job.output), controls: true, preload: 'metadata' })) : null,
+              running ? h('div', { className: 'dd-quick-progress' },
+                h('div', { className: 'dd-quick-progress-top' }, h('strong', null, label + ' · ' + (job.stage || '生成中')), h('span', null, `${Math.round(job.progress || 0)}%`)),
+                h('div', { className: 'dd-quick-progressbar' }, h('div', { style: { width: Math.max(2, Math.min(100, job.progress || 2)) + '%' } })),
+                h('span', { className: 'dd-quick-progress-note' }, job.estimateSec ? `预计约 ${Math.max(1, Math.round(job.estimateSec / 60))} 分钟 · 可切到别处，生成不中断` : '正在本机 GPU 处理，请稍候…')) : null,
+              job.status === 'error' ? h('div', { className: 'dd-quick-errorbox' }, h('strong', null, label + ' · 没有生成成功'), h('span', null, job.error || '未知错误')) : null),
+            h('div', { className: 'dd-quick-job-body' },
+              h('div', { className: 'dd-quick-job-head' }, h('span', { className: 'dd-quick-kind' }, label), h('span', { className: 'dd-quick-status is-' + job.status }, job.status === 'done' ? '已完成' : job.status === 'running' ? '生成中' : job.status === 'queued' ? '排队中' : '失败'), h('span', { className: 'dd-quick-time' }, fmtQuickTime(job.createdAt))),
+              h('p', { className: 'dd-quick-job-prompt' }, job.prompt),
+              h('div', { className: 'dd-quick-meta' }, h('span', null, job.model || ''), h('span', null, meta)),
+              job.status === 'done' && job.output ? h('div', { className: 'dd-quick-actions' }, h('a', { className: 'dd-btn dd-btn-sm', href: fileUrl(job.output) + '&download=1', download: true }, '下载到本地')) : null));
+        })) : h('div', { className: 'dd-quick-empty' }, h('strong', null, '还没有作品'), h('span', null, '写一句想法，点上面的按钮，一条本地生成的视频/图片/音乐就会出现这里。')),
+      );
+      return h('div', { className: 'dd-quick-wrap' },
+        h('div', { className: 'dd-quick-hero' },
+          h('div', { className: 'dd-kicker' }, 'QUICK STUDIO  /  本地单次生成'),
+          h('h2', null, '想拍什么，直接生成'),
+          h('p', null, '不用新建项目——写一句话，本地出片。视频、图片、音乐都在这里，结果自动留在作品区，点开就能看。')),
+        form);
+    }
 
     /* ------------------------------------------------------ engine kit */
 
@@ -977,7 +1102,7 @@ window.__ModuleLoader__.load({
       const [err, setErr] = useState('');
       const [showCreate, setShowCreate] = useState(false);
       const [showImport, setShowImport] = useState(false);
-      const [showKit, setShowKit] = useState(false);
+      const [view, setView] = useState('project');
       const [copied, setCopied] = useState(false);
       const [confirmDelete, setConfirmDelete] = useState(false);
       const [refBusyId, setRefBusyId] = useState('');
@@ -1189,16 +1314,19 @@ window.__ModuleLoader__.load({
               h('button', { className: 'dd-btn', onClick: () => setConfirmDelete(false) }, t('delete.cancel')))
           : h('button', { className: 'dd-btn dd-btn-new', onClick: () => setConfirmDelete(true) }, t('delete.button'))) : null,
         engineBadge,
-        h('button', { className: 'dd-btn dd-btn-sm dd-kitbtn' + (showKit ? ' is-on' : ''), onClick: () => setShowKit((v) => !v) }, showKit ? t('kit.close') : t('kit.open')),
       );
+      const topNav = h('nav', { className: 'dd-topnav' }, [
+        ['quick', t('nav.quick')], ['project', t('nav.project')], ['kit', t('nav.kit')],
+      ].map(([id, label]) => h('button', { key: id, className: 'dd-topnav-item' + (view === id ? ' is-on' : ''), onClick: () => setView(id) }, label)));
 
       const importForm = showImport ? h('div', { className: 'dd-create-wrap' },
         h(ImportForm, { t, onDone: () => { setShowImport(false); refresh(); }, onCancel: () => setShowImport(false) })) : null;
 
       /* no project yet → hero + create form */
-      if (showKit) return h('div', { className: 'dd-page dd-kitpage' }, h('style', null, CSS), head, h(KitPanel, { t }));
+      if (view === 'kit') return h('div', { className: 'dd-page dd-kitpage' }, h('style', null, CSS), head, topNav, h(KitPanel, { t }));
+      if (view === 'quick') return h('div', { className: 'dd-page dd-quickpage' }, h('style', null, CSS), head, topNav, h(QuickPanel, { t }));
       if (!project || showCreate) {
-        return h('div', { className: 'dd-page' }, h('style', null, CSS), head,
+        return h('div', { className: 'dd-page' }, h('style', null, CSS), head, topNav,
           importForm,
           h('div', { className: 'dd-create-wrap' },
             !project ? h('div', { className: 'dd-hero' },
@@ -1515,7 +1643,7 @@ window.__ModuleLoader__.load({
           : h('div', { className: 'dd-empty' }, t('final.empty')));
       }
 
-      return h('div', { className: 'dd-page' }, h('style', null, CSS), head, importForm, stages, stats, guide,
+      return h('div', { className: 'dd-page' }, h('style', null, CSS), head, topNav, importForm, stages, stats, guide,
         h('div', { className: 'dd-split' },
           h('div', { className: 'dd-left' }, tabs, h('section', { className: 'dd-body' }, body),
             !engine.reachable ? h('p', { className: 'dd-small dd-muted dd-foot' }, t('engine.offhint')) : null,
@@ -1846,6 +1974,90 @@ window.__ModuleLoader__.load({
   .dd-page .dd-kit-hero h2 { font-size: 30px; }
   .dd-page .dd-title { font-size: 19px; }
   .dd-page .dd-kit-grid { grid-template-columns: 1fr; }
+}
+
+/* 顶层模式导航 */
+.dd-topnav { display: flex; flex-wrap: wrap; gap: 4px; max-width: 1200px; margin: 0 auto 22px; align-items: center; border-bottom: 1px solid var(--kg-line); }
+.dd-topnav-item { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--kg-muted); padding: 9px 16px 11px; font-family: inherit; font-size: 13px; font-weight: 600; letter-spacing: .02em; cursor: pointer; transition: color .18s ease, border-color .18s ease; }
+.dd-topnav-item:hover { color: var(--kg-fg); }
+.dd-topnav-item.is-on { color: var(--kg-fg); border-bottom-color: var(--kg-accent); }
+
+/* 快速生成 */
+.dd-quick-wrap { max-width: 1200px; margin: 0 auto; }
+.dd-quick-hero { margin: 10px 0 26px; max-width: 820px; }
+.dd-quick-hero h2 { font-size: 44px; line-height: 1.14; letter-spacing: -.015em; font-weight: 800; margin: 0 0 12px; color: var(--kg-fg); }
+.dd-quick-hero p { margin: 0; color: var(--kg-muted); font-size: 15px; line-height: 1.8; }
+.dd-quick-form { animation: kg-rise .22s cubic-bezier(.22, 1, .36, 1) both; }
+.dd-quick-card { background: var(--kg-card); border: 1px solid var(--kg-line); border-radius: 16px; padding: 18px 20px 20px; }
+.dd-quick-types { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px; background: rgba(255, 255, 255, .035); border: 1px solid var(--kg-line); border-radius: 14px; width: fit-content; max-width: 100%; margin-bottom: 14px; }
+.dd-quick-type { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; background: transparent; border: 1px solid transparent; color: var(--kg-muted); border-radius: 10px; padding: 7px 16px; cursor: pointer; text-align: left; font-family: inherit; transition: background-color .18s ease, color .18s ease, border-color .18s ease; }
+.dd-quick-type:hover { color: var(--kg-fg); }
+.dd-quick-type.is-on { background: var(--kg-accent-fill); border-color: rgba(143, 211, 200, .38); color: var(--kg-fg); }
+.dd-quick-type-name { font-size: 13px; font-weight: 700; }
+.dd-quick-type-sub { font-size: 10px; color: var(--kg-muted); letter-spacing: .01em; }
+.dd-quick-prompt { width: 100%; box-sizing: border-box; resize: vertical; min-height: 124px; background: rgba(0, 0, 0, .24); color: var(--kg-fg); border: 1px solid var(--kg-line); border-radius: 12px; padding: 14px 15px; font-family: inherit; font-size: 14px; line-height: 1.75; outline: none; }
+.dd-quick-prompt::placeholder { color: #85827a; }
+.dd-quick-prompt:focus { border-color: var(--kg-accent); }
+.dd-quick-examples { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 9px 0 14px; color: var(--kg-muted); font-size: 11.5px; }
+.dd-quick-example { background: none; border: 1px solid var(--kg-line); border-radius: 999px; color: var(--kg-muted); padding: 3px 10px; font-family: inherit; font-size: 11px; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dd-quick-example:hover { color: var(--kg-accent); border-color: rgba(143, 211, 200, .45); }
+.dd-quick-fields { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: flex-end; }
+.dd-quick-field { display: flex; flex-direction: column; gap: 5px; font-size: 11px; color: var(--kg-muted); letter-spacing: .02em; min-width: 108px; }
+.dd-quick-field select, .dd-quick-field input { background: rgba(0, 0, 0, .24); color: var(--kg-fg); border: 1px solid var(--kg-line); border-radius: 10px; padding: 8px 10px; font-family: inherit; font-size: 12.5px; height: 36px; box-sizing: border-box; }
+.dd-quick-field select { min-width: 132px; }
+.dd-quick-field select:focus, .dd-quick-field input:focus { outline: none; border-color: var(--kg-accent); }
+.dd-quick-static { background: rgba(255, 255, 255, .035); border: 1px solid var(--kg-line); border-radius: 10px; padding: 8px 12px; font-size: 12.5px; color: var(--kg-fg); height: 20px; display: flex; align-items: center; white-space: nowrap; }
+.dd-quick-input { width: 106px; }
+.dd-quick-lyrics { width: 240px; }
+.dd-quick-err { color: #e28b7a; font-size: 12.5px; margin-top: 12px; line-height: 1.6; }
+.dd-quick-submitrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 18px; }
+.dd-quick-hint { font-size: 11.5px; color: var(--kg-muted); }
+.dd-quick-submit { border: 1px solid var(--kg-accent); background: var(--kg-accent); color: #061512; border-radius: 12px; padding: 10px 24px; font-family: inherit; font-size: 13.5px; font-weight: 800; letter-spacing: .04em; cursor: pointer; transition: background-color .18s ease, transform .18s ease; }
+.dd-quick-submit:hover { background: #a9e2d8; }
+.dd-quick-submit:disabled { opacity: .42; cursor: not-allowed; }
+.dd-quick-historyhead { display: flex; align-items: baseline; gap: 12px; margin: 30px 0 12px; flex-wrap: wrap; }
+.dd-quick-historyhead h3 { margin: 0; font-size: 17px; font-weight: 700; color: var(--kg-fg); }
+.dd-quick-historyhead span { font-size: 11.5px; color: var(--kg-muted); }
+.dd-quick-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 14px; }
+.dd-quick-job { background: var(--kg-card); border: 1px solid var(--kg-line); border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
+.dd-quick-job.is-done:hover { border-color: rgba(143, 211, 200, .38); }
+.dd-quick-result { background: rgba(0, 0, 0, .32); min-height: 210px; display: flex; align-items: center; justify-content: center; border-bottom: 1px solid var(--kg-line); }
+.dd-quick-media { width: 100%; max-height: 420px; display: block; object-fit: contain; background: #050608; }
+video.dd-quick-media { max-height: 390px; aspect-ratio: 16 / 9; }
+.dd-quick-audio { width: 100%; box-sizing: border-box; padding: 22px; display: flex; align-items: center; gap: 12px; }
+.dd-quick-wave { width: 46px; height: 46px; flex: none; display: grid; place-items: center; border: 1px solid rgba(143, 211, 200, .42); border-radius: 12px; background: var(--kg-accent-fill); color: var(--kg-accent); font-size: 20px; }
+.dd-quick-audio audio { width: 100%; height: 38px; }
+.dd-quick-progress { width: 100%; box-sizing: border-box; padding: 28px 24px; }
+.dd-quick-progress-top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; margin-bottom: 10px; }
+.dd-quick-progress-top strong { font-size: 12.5px; color: var(--kg-fg); font-weight: 600; }
+.dd-quick-progress-top span { font-size: 12px; color: var(--kg-accent); font-variant-numeric: tabular-nums; }
+.dd-quick-progressbar { height: 4px; background: rgba(255, 255, 255, .09); border-radius: 2px; overflow: hidden; }
+.dd-quick-progressbar > div { height: 100%; background: var(--kg-accent); border-radius: 2px; transition: width .5s ease; }
+.dd-quick-progress-note { display: block; font-size: 11.5px; color: var(--kg-muted); margin-top: 10px; }
+.dd-quick-errorbox { width: 100%; box-sizing: border-box; padding: 22px 24px; display: flex; flex-direction: column; gap: 6px; }
+.dd-quick-errorbox strong { color: #e28b7a; font-size: 13px; }
+.dd-quick-errorbox span { color: var(--kg-muted); font-size: 12px; line-height: 1.65; overflow-wrap: anywhere; }
+.dd-quick-job-body { padding: 13px 16px 15px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.dd-quick-job-head { display: flex; align-items: center; gap: 8px; }
+.dd-quick-kind { font-size: 11px; font-weight: 700; color: var(--kg-accent); border: 1px solid rgba(143, 211, 200, .35); border-radius: 999px; padding: 2px 8px; }
+.dd-quick-status { font-size: 11px; color: var(--kg-muted); border: 1px solid var(--kg-line); border-radius: 999px; padding: 2px 8px; }
+.dd-quick-status.is-done { color: var(--kg-accent); border-color: rgba(143, 211, 200, .35); }
+.dd-quick-status.is-running, .dd-quick-status.is-queued { color: #d8c193; border-color: rgba(216, 193, 147, .32); }
+.dd-quick-status.is-error { color: #e28b7a; border-color: rgba(226, 139, 122, .35); }
+.dd-quick-time { margin-left: auto; font-size: 11px; color: var(--kg-muted); }
+.dd-quick-job-prompt { margin: 0; font-size: 12.5px; color: var(--kg-fg); line-height: 1.65; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.dd-quick-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--kg-muted); font-size: 11px; }
+.dd-quick-actions { display: flex; gap: 8px; margin-top: 2px; }
+.dd-quick-empty { border: 1px dashed var(--kg-line); border-radius: 16px; padding: 34px 24px; display: flex; flex-direction: column; gap: 6px; align-items: center; text-align: center; }
+.dd-quick-empty strong { font-size: 15px; color: var(--kg-fg); }
+.dd-quick-empty span { font-size: 12.5px; color: var(--kg-muted); }
+@media (max-width: 760px) {
+  .dd-quick-hero h2 { font-size: 32px; }
+  .dd-quick-hero { margin-top: 12px; }
+  .dd-quick-card { padding: 14px; }
+  .dd-quick-grid { grid-template-columns: 1fr; }
+  .dd-quick-static { white-space: normal; height: auto; }
+  .dd-quick-lyrics { width: 180px; }
 }
 `;
 

@@ -2,10 +2,11 @@
 
 DeepSeek Harness（DSH）里的 AI 短剧一条龙导演台：从标题和大致内容出发，完成剧本 → 角色与音色库 → 分镜 → 本地 MiniMax-H3 逐镜生成 → 配乐/字幕 → 成片合成。
 
-> 状态：**内测版（v0.1.0）**。宿主为 DSH Desktop `0.3.0-rc.x`，本地需要 Windows x64 与 NVIDIA 显卡（H3/tela、Krea 2、ACE-Step 均在本机推理）。
+> 状态：**内测版（v0.2.0）**。宿主为 DSH Desktop `0.3.0-rc.x`，本地需要 Windows x64 与 NVIDIA 显卡（H3/tela、Krea 2、ACE-Step 均在本机推理）。
 
 ## 功能
 
+- **快速生成（Quick Studio）**：面板第一页。不用新建项目，写一句提示词直接在本机生成**视频 / 图片 / 音乐**；结果自动出现在「最近作品」，可在页面内播放、下载。视频走 MiniMax-H3（tela）文生视频，图片走 Krea 2 Turbo（ComfyUI），音乐走 ACE-Step 1.5（ComfyUI）；与正式项目共用显存串行保护。
 - **对话式制作**：`drama_*` 工具 + `drama-director` 技能，覆盖立项、因果大纲、剧本、角色/资产卡、分镜、批量渲染、整集配乐、合成。
 - **剧本与分镜手艺**：编剧风格预设（怀德/科恩/唐恩/高德曼/塞林）与导演语法预设（希区柯克/库布里克/黑泽明/斯科塞斯/斯皮尔伯格），自带因果、镜头、连续性 lint。
 - **K哥导演台面板**：DSH 侧边栏「K哥导演台」，管理项目、角色、音色、分镜镜头与成片交付。界面使用 OpenFilm 暗色舞台视觉：近黑背景、暖白文字、单一薄荷强调色。
@@ -40,7 +41,7 @@ DeepSeek Harness（DSH）里的 AI 短剧一条龙导演台：从标题和大致
 4. 打开面板 → **套件管家** → 按提示一键安装缺失组件；安装完成后回到导演台创建项目。
 5. 如果使用旧版 DSH，请确认其支持 `0.3.0-rc.2` 以上的插件 API。
 
-数据默认保存在 `%USERPROFILE%\KGeDirector`（项目、音色库、输出、引擎、工具与模型）。插件配置也可在 DSH profile 中通过 config 覆盖 `h3StudioDir`、`projectsRoot`、`voicesRoot`、`outputsRoot`、`breezeDir`、`comfyDir`、`comfyPython`、`comfyUrl`、`kitRoot`、`ffmpegPath`、`telaExe`、`indexTtsDir`。
+数据默认保存在 `%PUBLIC%\KGeDirector`（即 `C:\Users\Public\KGeDirector`；项目、音色库、输出、引擎、工具与模型）。选择 `Public` 是为了确保默认路径始终为纯 ASCII，避免 H3/tela 在中文用户名目录下崩溃。插件配置也可在 DSH profile 中通过 config 覆盖 `h3StudioDir`、`projectsRoot`、`voicesRoot`、`outputsRoot`、`breezeDir`、`comfyDir`、`comfyPython`、`comfyUrl`、`kitRoot`、`ffmpegPath`、`telaExe`、`indexTtsDir`。
 
 ## 套件管家接口
 
@@ -65,6 +66,8 @@ DeepSeek Harness（DSH）里的 AI 短剧一条龙导演台：从标题和大致
 
 ## 已知限制
 
+- 快速生成为单次文生视频（T2VA）/ 文生图 / 文生音乐；参考图、首尾帧上传和提示词反向解析还未接入快速页。
+- MV 工作台、漫剧自动化、全局资产库是下一阶段（当前 MV 仍在正式项目流程中，已实测可出片）。
 - IndexTTS 2 暂未接入（可选增强，将在后续版本支持多 TTS 后端）。
 - H3 模型权重不在自动安装清单中，需在 h3-studio 内下载或运行 `tela pull ref2va`。
 - 需要联网下载；国内访问 GitHub/Hugging Face 的速度取决于网络环境。
@@ -73,6 +76,8 @@ DeepSeek Harness（DSH）里的 AI 短剧一条龙导演台：从标题和大致
 ## 后续计划
 
 - H3 模型权重一键拉取（接入 tela 配方与进度显示）
+- 快速生成：参考图/首尾帧、历史管理、转正式项目
+- MV 工作台（自动拆段/歌词对齐/模板）与漫剧自动化向导、全局资产库
 - 自动更新（发布源清单、版本比较、校验与回滚）
 - IndexTTS2 / CosyVoice 等 TTS 多后端
 - 干净机器端到端验收、GitHub Releases 自动构建

@@ -66,3 +66,14 @@ DSH 的对话式短剧导演台插件。用户通过侧边栏「K哥导演台」
 ## 许可
 
 自有代码 MIT；第三方组件/模型许可见仓库根目录 `THIRD_PARTY_NOTICES.md` 与各项目官方许可。
+
+## 快速生成（Quick Studio，v0.2.0）
+
+- 前端：面板顶部模式导航 `快速生成 / 导演台 · 项目 / 套件管家`；`QuickPanel` 提供视频、图片、音乐三种单次生成表单与结果流。
+- 后端：`GET /drama-director/quick/jobs` 返回最近 24 条任务与是否有任务运行；`POST /drama-director/quick/generate {kind,prompt,...}` 启动单次任务。
+- 任务记录保存在 `<outputsRoot>/quick/jobs.json`，产物写入 `<outputsRoot>/quick/<id>.mp4|png|flac`；结果通过 `/drama-director/file` 播放/下载。
+- 视频：自然语言提示词自动包装为 H3 T2VA 结构，借用 `H3Bridge.buildSpec()` 合成工程参数并调用 h3-studio `/api/run`，跟踪运行进度；当前为文生视频，支持 16:9 / 9:16 / 1:1 与 5/8/10 秒、draft/hd 画质。
+- 图片：Krea 2 Turbo 工作流，1:1 / 3:4 / 4:3 / 16:9，4 步，可指定 seed。
+- 音乐：ACE-Step 1.5，10–60 秒，BPM 可调、可填歌词。
+- 防冲突：同一时间只允许一个快速任务；提交前检查 H3 正在渲染、ComfyUI 队列、ACE 配乐与 Breeze Vulkan 占显存；完成后释放 ComfyUI 显存。
+- 默认数据目录：`%PUBLIC%\KGeDirector`（ASCII 安全）；`kitRoot` 可覆盖。

@@ -17,17 +17,17 @@ import { craftLintAll } from './lib/promptcraft.mjs';
 const PKG_DIR = path.dirname(fileURLToPath(import.meta.url));
 
 const DEFAULTS = {
-  h3StudioDir: path.join(os.homedir(), 'KGeDirector', 'engines', 'h3-studio'),
-  projectsRoot: path.join(os.homedir(), 'KGeDirector', 'projects'),
-  voicesRoot: path.join(os.homedir(), 'KGeDirector', 'voices'),
-  outputsRoot: path.join(os.homedir(), 'KGeDirector', 'outputs'),
+  h3StudioDir: path.join(process.env.PUBLIC || 'C:\\Users\\Public', 'KGeDirector', 'engines', 'h3-studio'),
+  projectsRoot: path.join(process.env.PUBLIC || 'C:\\Users\\Public', 'KGeDirector', 'projects'),
+  voicesRoot: path.join(process.env.PUBLIC || 'C:\\Users\\Public', 'KGeDirector', 'voices'),
+  outputsRoot: path.join(process.env.PUBLIC || 'C:\\Users\\Public', 'KGeDirector', 'outputs'),
   autoStartStudio: true,
   mediaRoots: [],
-  breezeDir: path.join(os.homedir(), 'KGeDirector', 'engines', 'breeze-tts'),
+  breezeDir: path.join(process.env.PUBLIC || 'C:\\Users\\Public', 'KGeDirector', 'engines', 'breeze-tts'),
   ttsDevice: 'cpu',
   comfyUrl: 'http://127.0.0.1:8188',
-  comfyDir: path.join(os.homedir(), 'KGeDirector', 'engines', 'ComfyUI_windows_portable'),
-  comfyPython: path.join(os.homedir(), 'KGeDirector', 'engines', 'ComfyUI_windows_portable', 'python_embeded', 'python.exe'),
+  comfyDir: path.join(process.env.PUBLIC || 'C:\\Users\\Public', 'KGeDirector', 'engines', 'ComfyUI_windows_portable'),
+  comfyPython: path.join(process.env.PUBLIC || 'C:\\Users\\Public', 'KGeDirector', 'engines', 'ComfyUI_windows_portable', 'python_embeded', 'python.exe'),
   // K哥导演台 · 可选套件路径（都可通过插件配置覆盖；不存在时套件管家会提示）
   telaExe: '',
   comfyModelsDir: '',
@@ -69,7 +69,8 @@ export const inject = ['tools', 'skills', 'webServer', 'workspaceRegistry', 'age
 export function apply(ctx, config = {}) {
   const cfg = { ...DEFAULTS, ...(config || {}) };
   // 套件安装目录：无需改 DSH 配置，重启后也能识别上次一键安装的引擎。
-  cfg.kitRoot = cfg.kitRoot || path.join(os.homedir(), 'KGeDirector');
+  // Windows 的 C:\Users\Public 永远是不含中文的公共路径，避免 H3/tela 因非 ASCII 路径崩溃。
+  cfg.kitRoot = cfg.kitRoot || path.join(process.env.PUBLIC || 'C:\\Users\\Public', 'KGeDirector');
   const kitEngines = path.join(cfg.kitRoot, 'engines');
   if (!fs.existsSync(path.join(cfg.h3StudioDir || '', 'server.mjs')) && fs.existsSync(path.join(kitEngines, 'h3-studio', 'server.mjs'))) {
     cfg.h3StudioDir = path.join(kitEngines, 'h3-studio');
@@ -131,6 +132,166 @@ export function apply(ctx, config = {}) {
       prependPath(info.binDir || path.dirname(info.ffmpeg));
     }
   };
+
+  /* ------------------------------------------------ 快速生成（免建项目的单次任务） */
+  const quickRoot = path.join(cfg.outputsRoot, 'quick');
+  const quickJobsFile = path.join(quickRoot, 'jobs.json');
+  let quickJobs = [];
+  try {
+    quickJobs = JSON.parse(fs.readFileSync(quickJobsFile, 'utf8'));
+    if (!Array.isArray(quickJobs)) quickJobs = [];
+  } catch { quickJobs = []; }
+  const saveQuickJobs = () => {
+    try {
+      fs.mkdirSync(quickRoot, { recursive: true });
+      fs.writeFileSync(quickJobsFile, JSON.stringify(quickJobs.slice(0, 60), null, 2));
+    } catch {}
+  };
+  // 上一进程里没跑完的单次任务不会自行续跑，重新加载后如实标记中断。
+  for (const q of quickJobs) if (q.status === 'running' || q.status === 'queued') { q.status = 'error'; q.error = 'DSH 重新加载，任务已中断；请重新提交'; q.finishedAt = Date.now(); }
+  if (quickJobs.length) saveQuickJobs();
+
+  const quickAspectSize = (aspect, quality) => qualitySize(aspect === '9:16' ? '9:16' : aspect === '1:1' ? '1:1' : '16:9', quality === 'draft' ? 'draft' : 'hd');
+  const quickPromptText = (prompt, style) => {
+    const p = String(prompt || '').trim();
+    if (/integrated_multimodal_description\s*:/i.test(p)) return p;
+    return `integrated_multimodal_description: ${p}${style ? `. Visual direction: ${style}` : ''}\nsummary: One continuous cinematic shot vividly depicting the moment described above.\noverall_soundscape: Natural ambient sound that belongs to this scene; no spoken dialogue unless explicitly requested.\nnon_diegetic_music: N/A`;
+  };
+  const publicQuick = (q) => ({
+    id: q.id, kind: q.kind, status: q.status, progress: q.progress || 0, stage: q.stage || '', prompt: q.prompt,
+    seed: q.seed, model: q.model, mode: q.mode || '', width: q.width, height: q.height, durationSec: q.durationSec,
+    frames: q.frames, bpm: q.bpm, estimateSec: q.estimateSec || 0, output: q.status === 'done' ? q.output : '', poster: q.poster || '',
+    error: q.error || '', createdAt: q.createdAt, finishedAt: q.finishedAt || 0,
+  });
+  const quickStatus = () => ({ jobs: quickJobs.slice(0, 24).map(publicQuick), active: quickJobs.some((q) => q.status === 'running' || q.status === 'queued') });
+  async function guardQuickExclusive() {
+    try {
+      if (await tts.holdsGpu()) throw new Error('Breeze TTS（Vulkan）正在占用显存，稍后再试或改用 CPU 模式');
+    } catch (e) { if (/正在占用显存/.test(String(e.message))) throw e; }
+  }
+  async function runQuickVideo(q, args) {
+    try {
+      q.status = 'running'; q.stage = '检查本机引擎与显存'; saveQuickJobs();
+      await guardQuickExclusive();
+      let st = null;
+      try { st = await h3.state({ allowStart: false }); } catch {}
+      if (st && (st.runs || []).some((r) => r.status === 'running')) throw new Error('H3 正在渲染正式项目镜头，等它完成或排队后再试');
+      if (musicJob.active || music.busy) throw new Error('ACE-Step 正在配乐，稍后再试');
+      let cq = null; try { cq = await comfy.queueBusy(); } catch {}
+      if (cq) throw new Error('ComfyUI 队列里已有任务（生图/配乐/修图），稍后再试');
+      try { await comfy.free(); } catch {}
+      const aspect = args.aspect === '9:16' || args.aspect === '1:1' ? args.aspect : '16:9';
+      const quality = args.quality === 'draft' ? 'draft' : 'hd';
+      const size = quickAspectSize(aspect, quality);
+      const seconds = Math.max(3, Math.min(10, Math.round(Number(args.durationSec) || 5)));
+      const frames = roundFrames(seconds * 24) || 124;
+      const seed = Number.isFinite(Number(args.seed)) && Number(args.seed) !== 0 ? Math.round(Number(args.seed)) : Math.floor(Math.random() * 1000000);
+      const out = path.join(quickRoot, q.id + '.mp4');
+      const project = { id: 'quick-' + q.id, width: size.width, height: size.height, engineDefaults: { steps: 5, vramBudget: 0 } };
+      const shot = { id: q.id, mode: 't2va', prompt: quickPromptText(args.prompt, args.style), durationSec: seconds, frames, seed, width: size.width, height: size.height };
+      const built = await h3.buildSpec(project, shot, { outputPath: out });
+      Object.assign(q, { width: size.width, height: size.height, durationSec: seconds, frames, seed, estimateSec: built.estimateSec, model: 'MiniMax H3 · tela', mode: 't2va' });
+      q.stage = '提交 H3 渲染（首次载入模型可能需要一两分钟）'; saveQuickJobs();
+      let result;
+      try { result = await h3.run(built.spec); }
+      catch (e) { if (e.status === 409) throw new Error('H3 引擎已有任务在运行，稍后再试'); throw e; }
+      const runId = result?.run?.id || result?.id || '';
+      q.runId = runId; saveQuickJobs();
+      for (let i = 0; i < 900; i += 1) {
+        await sleepMs(2500);
+        let runs;
+        try { runs = await h3.runs({ allowStart: false }); } catch { continue; }
+        const r = (runs.runs || []).find((x) => x.id === runId);
+        if (!r) continue;
+        if (Number.isFinite(Number(r.pct))) q.progress = Math.max(0, Math.min(99, Math.round(Number(r.pct))));
+        if (r.stage) q.stage = String(r.stage);
+        if (r.status === 'done') {
+          if (fs.existsSync(out)) {
+            q.status = 'done'; q.progress = 100; q.stage = '完成'; q.output = out; q.finishedAt = Date.now(); saveQuickJobs(); return;
+          }
+          throw new Error('H3 报告完成但未找到输出文件');
+        }
+        if (r.status === 'failed' || r.status === 'cancelled') throw new Error(r.error || ('H3 任务' + r.status));
+      }
+      throw new Error('等待 H3 任务超时');
+    } catch (e) {
+      q.status = 'error'; q.stage = '失败'; q.error = String(e.message || e); q.finishedAt = Date.now(); saveQuickJobs();
+    }
+  }
+  async function runQuickImage(q, args) {
+    try {
+      q.status = 'running'; q.stage = '检查本机引擎与显存'; saveQuickJobs();
+      await guardQuickExclusive();
+      let st = null; try { st = await h3.state({ allowStart: false }); } catch {}
+      if (st && (st.runs || []).some((r) => r.status === 'running')) throw new Error('H3 正在渲染，单卡串行；等它完成后再生成图片');
+      if (musicJob.active || music.busy) throw new Error('ACE-Step 正在配乐，稍后再试');
+      if (await comfy.queueBusy()) throw new Error('ComfyUI 队列里已有任务，稍后再试');
+      const up = await comfy.ensure();
+      if (!up.ok) throw new Error(up.error || 'ComfyUI 不可用，请先到套件管家安装/启动');
+      const map = { '1:1': [1024, 1024], '3:4': [768, 1024], '4:3': [1024, 768], '16:9': [1280, 736] };
+      const [width, height] = map[args.aspect] || map['1:1'];
+      const seed = Number.isFinite(Number(args.seed)) && Number(args.seed) !== 0 ? Math.round(Number(args.seed)) : Math.floor(Math.random() * 1000000);
+      Object.assign(q, { width, height, seed, model: 'Krea 2 Turbo · ComfyUI', mode: 't2i' });
+      const wf = buildKrea2Payload({
+        prompt: args.prompt, width, height, seed, outputPrefix: 'quick/' + q.id,
+        loraName: 'krea2_turbo_4step_rank_64_lora_comfyui.safetensors',
+      });
+      q.stage = '提交 ComfyUI 生图'; saveQuickJobs();
+      const promptId = await comfy.submit(wf);
+      q.progress = 20; saveQuickJobs();
+      let images;
+      try { images = await comfy.waitImages(promptId, 300000); }
+      finally { try { await comfy.free(); } catch {} }
+      const out = path.join(quickRoot, q.id + '.png');
+      await comfy.saveImage(images[0], out);
+      q.status = 'done'; q.progress = 100; q.stage = '完成'; q.output = out; q.finishedAt = Date.now(); saveQuickJobs();
+    } catch (e) {
+      q.status = 'error'; q.stage = '失败'; q.error = String(e.message || e); q.finishedAt = Date.now(); saveQuickJobs();
+    }
+  }
+  async function runQuickMusic(q, args) {
+    try {
+      q.status = 'running'; q.stage = '检查本机引擎与显存'; saveQuickJobs();
+      await guardQuickExclusive();
+      let st = null; try { st = await h3.state({ allowStart: false }); } catch {}
+      if (st && (st.runs || []).some((r) => r.status === 'running')) throw new Error('H3 正在渲染，单卡串行；等它完成后再生成音乐');
+      if (musicJob.active || music.busy) throw new Error('ACE-Step 正在配乐（占显存），稍后再试');
+      if (await comfy.queueBusy()) throw new Error('ComfyUI 队列里已有任务，稍后再试');
+      const durationSec = Math.max(5, Math.min(120, Math.round(Number(args.durationSec) || 20)));
+      const bpm = Math.max(30, Math.min(240, Math.round(Number(args.bpm) || 90)));
+      const seed = Number.isFinite(Number(args.seed)) && Number(args.seed) !== 0 ? Math.round(Number(args.seed)) : Math.floor(Math.random() * 1000000);
+      Object.assign(q, { durationSec, bpm, seed, model: 'ACE-Step 1.5 · ComfyUI', mode: 'music' });
+      musicJob.active = true; q.stage = 'ACE-Step 编曲生成中'; q.progress = 15; saveQuickJobs();
+      try {
+        const out = await music.generate({ prompt: args.prompt, durationSec, seed, bpm, steps: 8, lyrics: String(args.lyrics || ''), filenamePrefix: 'audio/quick-' + q.id, timeoutMs: 1800000 });
+        fs.mkdirSync(quickRoot, { recursive: true });
+        const dst = path.join(quickRoot, q.id + '.flac');
+        fs.writeFileSync(dst, out.buf);
+        q.status = 'done'; q.progress = 100; q.stage = '完成'; q.output = dst; q.finishedAt = Date.now(); saveQuickJobs();
+      } finally { musicJob.active = false; }
+    } catch (e) {
+      q.status = 'error'; q.stage = '失败'; q.error = String(e.message || e); q.finishedAt = Date.now(); saveQuickJobs();
+    }
+  }
+  function startQuick(kind, args = {}) {
+    const k = kind === 'video' || kind === 'image' || kind === 'music' ? kind : '';
+    if (!k) throw new Error('kind 必须是 video / image / music');
+    const prompt = String(args.prompt || '').trim();
+    if (!prompt) throw new Error(k === 'music' ? '写一点音乐描述（风格/情绪/配器/速度，英文 tags 更稳）' : '提示词不能为空');
+    if (prompt.length > 6000) throw new Error('提示词过长（上限 6000 字）');
+    if (quickJobs.some((q) => q.status === 'running' || q.status === 'queued')) throw new Error('已有快速生成任务在跑，等它完成再提交下一条');
+    if (k === 'video') {
+      if (musicJob.active || music.busy) throw new Error('ACE-Step 正在配乐，稍后再生成视频');
+    }
+    const q = { id: 'q' + Date.now().toString(36) + Math.floor(Math.random() * 100).toString(36).padStart(2, '0'), kind: k, status: 'queued', progress: 0, stage: '准备', prompt, seed: 0, createdAt: Date.now() };
+    q.__args = args;
+    quickJobs.unshift(q);
+    quickJobs = quickJobs.slice(0, 60);
+    saveQuickJobs();
+    const job = k === 'video' ? runQuickVideo : k === 'image' ? runQuickImage : runQuickMusic;
+    Promise.resolve().then(() => job(q, args));
+    return publicQuick(q);
+  }
 
   /** 生成角色参考图（Krea-2 Turbo 文生图）：资产卡规格；ComfyUI 内部 API，不打开 webui。 */
   async function generateRefImage(projectId, characterId, opts = {}) {
@@ -1641,6 +1802,14 @@ export function apply(ctx, config = {}) {
     }
     if (req.method === 'GET' && sub === '/engine') {
       return json(res, 200, await engineBrief());
+    }
+    if (req.method === 'GET' && sub === '/quick/jobs') {
+      return json(res, 200, quickStatus());
+    }
+    if (req.method === 'POST' && sub === '/quick/generate') {
+      const body = await readBody(req);
+      try { return json(res, 200, { ok: true, job: startQuick(body.kind, body) }); }
+      catch (e) { return json(res, 400, { error: String(e.message || e) }); }
     }
     if (req.method === 'GET' && sub === '/kit') {
       try { return json(res, 200, await kit.status()); }
