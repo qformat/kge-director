@@ -757,7 +757,7 @@ export function apply(ctx, config = {}) {
     if (autoAssetAdvice) lint.warnings.push(autoAssetAdvice);
     for (const w of gl.warnings) lint.warnings.push(w);
     if (lint.errors.length) throw new Error(`镜头预检未通过：${lint.errors.join('；')}`);
-    if (spec.mode === 'ref2va' && (spec.width * spec.height) / 1e6 >= 1.5) lint.warnings.push('ref2va 在超清分辨率（≥1.5MP）不走分窗解码（h3-studio 只对 t2va/fl2va 分窗），12GB 卡可能极慢或 OOM——建议改用 t2va/fl2va，或降到高清档（竖屏 864×1536 / 横屏 1280×736）');
+    if (spec.mode === 'ref2va' && (spec.width * spec.height) / 1e6 >= 1.5) lint.warnings.push('ref2va 在超清分辨率（≥1.5MP）不启用分窗解码，显存占用较高，可能出现生成缓慢或显存不足；建议改用 t2va/fl2va，或降低到高清档（竖屏 864×1536 / 横屏 1280×736）。');
     if (spec.mode === 'ref2va' && !spec.refImages.length && !spec.refAudios.length) throw new Error('ref2va 至少需要 1 个参考（角色参考图或音色）；无参考请改 mode=t2va');
     if (await tts.holdsGpu()) throw new Error('Breeze TTS（Vulkan）正占用显存：等它退出或关闭 breeze-server 后再提交 H3；CPU 模式不占显存可并行');
     if (musicJob.active) throw new Error('ACE-Step 正在配乐（占显存）：等配乐完成再提交 H3；配乐在成片阶段进行，别和逐镜渲染并行');
