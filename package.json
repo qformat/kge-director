@@ -1,0 +1,38 @@
+{
+  "name": "@local/drama-director",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "K哥导演台：AI 短剧一条龙导演台。标题/简介 → 剧本、角色音色库、分镜、MiniMax-H3 生成、配乐与成片；内置引擎/模型套件管家。",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "lib",
+    "engine-bundles",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "skills",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": ["@deepseek-ai/dsh-client-runtime"]
+    }
+  },
+  "engines": {
+    "node": ">=20",
+    "dsh": "^0.3.0-rc.2"
+  }
+}

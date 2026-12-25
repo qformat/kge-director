@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "K-Ge Director",
+    "description": "K-Ge Director: conversational AI short-drama studio from title and rough idea to script, cast and voice library, storyboard, shot-by-shot MiniMax-H3 rendering and final assembly, with an engine-kit manager that checks local engines and downloads missing model weights.",
+    "detail": "docs/DETAIL.md"
+  }
+}

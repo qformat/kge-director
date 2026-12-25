@@ -1,0 +1,599 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>H3 Studio · MiniMax-H3 本地工作台 · ncnn / tela</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2307070b'/%3E%3Crect x='7' y='7' width='18' height='18' fill='%238fd3c8'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div class="stage-bg" aria-hidden="true">
+  <div class="glow"></div>
+  <div class="grid"></div>
+</div>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true"></span>
+    <span class="brand-word">H3 STUDIO</span>
+    <span class="brand-sep" aria-hidden="true"></span>
+    <span class="brand-sub">MiniMax-H3 · ncnn Vulkan</span>
+  </div>
+  <div class="topbar-right">
+    <div class="chips" id="envChips"></div>
+    <button class="icon-btn" id="btnSettings" title="设置" aria-label="设置">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M3.4 12h2.4M18.2 12h2.4M5.9 5.9l1.7 1.7M16.4 16.4l1.7 1.7M18.1 5.9l-1.7 1.7M7.6 16.4l-1.7 1.7"/></svg>
+    </button>
+  </div>
+</header>
+
+<main class="shell">
+  <section class="hero reveal">
+<div class="kicker">LOCAL VIDEO + AUDIO SYNTHESIS · NCNN VULKAN / TELA CUDA</div>
+<h1>本机生成带声音的视频</h1>
+<p class="lede">MiniMax-H3 有两个可切换的本地后端：通用的 Vulkan 引擎（NVIDIA / AMD / Intel 都能跑），和 CUDA 的 tela（只认 N 卡，但一条 5 秒片从 20 分钟压到 1 分钟）。写下画面，或给出关键帧与参考素材，一次得到画面和立体声，全程不离开这台机器。</p>
+    <div class="hero-meta mono" id="heroMeta"></div>
+  </section>
+
+  <nav class="modes reveal" id="modeNav" aria-label="生成模式">
+    <button class="mode is-active" data-mode="t2va" type="button">
+      <span class="mode-index">01</span>
+      <span class="mode-name">文生视频</span>
+      <span class="mode-sub">文本 → 视频 + 音频</span>
+    </button>
+    <button class="mode" data-mode="fl2va" type="button">
+      <span class="mode-index">02</span>
+      <span class="mode-name">首尾帧</span>
+      <span class="mode-sub">关键帧 → 视频 + 音频</span>
+    </button>
+    <button class="mode" data-mode="ref2va" type="button">
+      <span class="mode-index">03</span>
+      <span class="mode-name">参考生视频</span>
+      <span class="mode-sub">图片 / 视频 / 音频 → 视频</span>
+    </button>
+  </nav>
+
+  <div class="workspace">
+    <section class="panel form reveal" aria-label="生成参数">
+
+      <section class="fsection">
+        <header class="fhead">
+          <div class="fhead-title">
+            <span class="label">提示词</span>
+            <span class="label-note" title="这个模型的词表里没有中文：写中文会被编码成噪声，画面基本跑偏。请用英文描述。">仅支持英文</span>
+          </div>
+          <div class="fhead-tools">
+            <button class="link" data-act="prompt-template" type="button">结构化模板</button>
+            <button class="link" data-act="prompt-example" type="button">示例</button>
+            <button class="link" data-act="prompt-clear" type="button">清空</button>
+          </div>
+        </header>
+        <div class="prompt-wrap" id="sharedPromptWrap">
+          <textarea id="prompt" rows="6" spellcheck="false" placeholder="用英文写：画面、镜头运动、光线与声音。例如 a lone mech strides across cracked lava at dusk, low-angle shot, camera slowly pulls back"></textarea>
+          <div class="prompt-meta">
+            <span class="mono" id="promptCount">0 字</span>
+            <span class="hint" id="promptHint">Ctrl + Enter 开始生成</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="fsection" data-mode-block="fl2va" hidden>
+        <header class="fhead">
+          <span class="label">关键帧</span>
+          <span class="hint">按顺序传入 · 数量决定段数</span>
+        </header>
+        <div class="tiles" id="keyframeTiles"></div>
+        <div class="stream-row">
+          <label class="checkline">
+            <input type="checkbox" id="perSegmentPrompts">
+            <span>逐段提示词</span>
+          </label>
+          <span class="hint" id="segmentHint"></span>
+        </div>
+        <details class="sub-advanced">
+          <summary>可选：最终关键帧与音频参考</summary>
+          <div class="field">
+            <label for="lastImage">最终关键帧 <span class="mono tag">--last-image</span></label>
+            <div class="input-action">
+              <input id="lastImage" spellcheck="false" placeholder="C:\...\last.png">
+              <button class="btn btn-sm" data-act="pick:lastImage:image" type="button">浏览</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="flRefAudio">音频参考 <span class="mono tag">--reference-audio</span></label>
+            <div class="input-action">
+              <input id="flRefAudio" spellcheck="false" placeholder="C:\...\tone.wav">
+              <button class="btn btn-sm" data-act="pick:flRefAudio:audio" type="button">浏览</button>
+            </div>
+            <p class="help">实验特性。提示词里用 &lt;Audio 1&gt; 指代它，音色相似度会有波动。</p>
+          </div>
+        </details>
+      </section>
+
+      <section class="fsection" data-mode-block="ref2va" hidden>
+        <header class="fhead">
+          <span class="label">参考素材</span>
+          <div class="fhead-tools">
+            <span class="hint">图片 ≤9 · 视频 ≤3 · 音频 ≤3</span>
+          </div>
+        </header>
+        <div class="refgroup">
+          <div class="refgroup-head">
+            <span class="refgroup-title">图片</span>
+            <button class="link" data-act="pick-refImages:image" type="button">+ 添加图片</button>
+          </div>
+          <div class="tiles" id="refImageTiles"></div>
+        </div>
+        <div class="refgroup">
+          <div class="refgroup-head">
+            <span class="refgroup-title">视频</span>
+            <button class="link" data-act="pick-refVideos:video" type="button">+ 添加视频</button>
+          </div>
+          <div class="tiles" id="refVideoTiles"></div>
+        </div>
+        <div class="refgroup">
+          <div class="refgroup-head">
+            <span class="refgroup-title">音频</span>
+            <button class="link" data-act="pick-refAudios:audio" type="button">+ 添加音频</button>
+          </div>
+          <div class="tiles" id="refAudioTiles"></div>
+        </div>
+        <div class="token-row" id="tokenRow"></div>
+        <div class="grid2 tight">
+          <div class="field">
+            <label for="refShortEdge">图片短边</label>
+            <input id="refShortEdge" type="number" step="64" min="64" max="4096">
+            <p class="help">默认 2048。调低可省显存。</p>
+          </div>
+          <div class="field">
+            <label for="refVideoShortEdge">视频短边</label>
+            <input id="refVideoShortEdge" type="number" step="32" min="64" max="4096">
+            <p class="help">默认 768。只在有视频参考时生效。</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="fsection">
+        <header class="fhead">
+          <span class="label">画布与时长</span>
+          <button class="link" data-act="mem-help" type="button">显存参考</button>
+        </header>
+        <div class="grid2">
+          <div class="field">
+            <label>分辨率</label>
+            <select id="resPreset" aria-label="分辨率预设"></select>
+            <div class="size-row">
+              <input id="width" type="number" min="32" max="4096" step="32" aria-label="宽">
+              <span class="times">×</span>
+              <input id="height" type="number" min="32" max="4096" step="32" aria-label="高">
+            </div>
+            <p class="help" id="sizeHelp">两侧必须是 32 的倍数。</p>
+          </div>
+          <div class="field" id="framesField">
+            <label for="frames">帧数 · 24 fps</label>
+            <input id="frames" type="number" min="22" max="345">
+            <div class="chiprow" id="framesChips"></div>
+            <p class="help derived" id="framesDerived">124 帧 · 5.17 秒</p>
+          </div>
+        </div>
+        <div class="field" id="speedField">
+          <label>采样模式</label>
+          <div class="segmented" id="speedSeg" role="group" aria-label="采样模式">
+            <button class="seg" data-speed="fast" type="button">4 步加速</button>
+            <button class="seg is-active" data-speed="std" type="button">标准 50 步</button>
+          </div>
+          <p class="help" id="speedHelp">4 步加速：自动加载 pi-H3 4 步 LoRA 并把采样步数设为 5（4 次 DiT 前向），适合试构图</p>
+        </div>
+        <div class="segments" id="segmentList" hidden></div>
+        <div class="grid2 tight">
+          <div class="field">
+            <label for="steps">采样步数 <span class="mono tag">-l</span></label>
+            <input id="steps" type="number" min="1" max="200">
+            <p class="help" id="stepsHelp">50 步 = 49 次 DiT 前向（-l 数值含最后的归零点）</p>
+          </div>
+          <div class="field">
+            <label for="seed">随机种子 <span class="mono tag">-r</span></label>
+            <div class="input-action">
+              <input id="seed" type="number" min="0" max="4294967295">
+              <button class="btn btn-sm" data-act="seed-random" type="button" title="换一个种子">换</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="fsection">
+        <header class="fhead">
+          <span class="label">输出</span>
+          <div class="fhead-tools">
+            <button class="link" data-act="open-outdir" type="button">打开目录</button>
+          </div>
+        </header>
+        <div class="field">
+          <label for="outPath">文件路径</label>
+          <div class="input-action">
+            <input id="outPath" spellcheck="false" placeholder="留空则自动命名">
+            <button class="btn btn-sm" data-act="pick-out" type="button">另存为</button>
+          </div>
+          <div class="format-row">
+            <div class="segmented" id="formatSeg" role="group" aria-label="输出格式">
+              <button class="seg" data-format="webm" type="button">WebM</button>
+              <button class="seg is-active" data-format="mkv" type="button">MKV</button>
+            </div>
+            <span class="hint" id="formatHint">VP9 无损 RGB + 32 kHz 无损音频；跑完自动压一份 WebM 供预览</span>
+          </div>
+          <p class="help mono" id="outPreview"></p>
+        </div>
+      </section>
+
+      <details class="advanced" id="advanced">
+        <summary>
+          <span class="label">高级</span>
+          <span class="adv-summary" id="advSummary">Rough 0 · KV 6144 MiB · 预算自动</span>
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 10l4 4 4-4"/></svg>
+        </summary>
+        <div class="adv-body">
+          <div class="field">
+            <label>质量取舍 <span class="mono tag">--rough-mode</span></label>
+            <div class="segmented wide" id="roughSeg" role="group">
+              <button class="seg is-active" data-rough="0" type="button">0 精确</button>
+              <button class="seg" data-rough="1" type="button">1 文本缓存</button>
+              <button class="seg" data-rough="2" type="button">2 参考缓存</button>
+              <button class="seg" data-rough="3" type="button">3 冻结</button>
+            </div>
+            <p class="help" id="roughHelp">每个前向都重算，最慢但最准。</p>
+          </div>
+
+          <div class="grid3 tight">
+            <div class="field">
+              <label for="kvCache">KV 缓存 <span class="mono tag">MiB</span></label>
+              <input id="kvCache" type="number" min="0" step="256">
+            </div>
+            <div class="field">
+              <label for="ramBudget">RAM 预算</label>
+              <input id="ramBudget" type="number" min="0" step="512" placeholder="0 = 自动">
+            </div>
+            <div class="field">
+              <label for="vramBudget">VRAM 预算</label>
+              <input id="vramBudget" type="number" min="0" step="512" placeholder="0 = 自动">
+            </div>
+          </div>
+          <p class="help">预算填 0 交给引擎自动分配；留出余量会更稳，但可能触发磁盘换页。</p>
+
+          <div class="field">
+            <label>Vulkan 设备 <span class="mono tag">-g</span></label>
+            <select id="gpuSelect"></select>
+            <p class="help" id="gpuHelp">自动选择评分最高的设备。</p>
+          </div>
+
+          <div class="field">
+            <label>LoRA 适配器 <span class="mono tag">--lora</span></label>
+            <div class="lora-list" id="loraList"></div>
+            <button class="link" data-act="pick-lora" type="button">+ 添加 .safetensors</button>
+            <p class="help" id="loraHelp">按顺序叠加。pi-H3 等适配器会改写采样预设。</p>
+          </div>
+
+          <div class="grid2 tight">
+            <div class="field">
+              <label for="modelDir">模型目录 <span class="mono tag">-m</span></label>
+              <div class="input-action">
+                <input id="modelDir" spellcheck="false">
+                <button class="btn btn-sm" data-act="pick-modelDir" type="button">浏览</button>
+              </div>
+            </div>
+            <div class="field">
+              <label for="tmpDir">权重换页目录 <span class="mono tag">H3_WEIGHT_TMPDIR</span></label>
+              <div class="input-action">
+                <input id="tmpDir" spellcheck="false" placeholder="留空使用默认临时目录">
+                <button class="btn btn-sm" data-act="pick-tmpDir" type="button">浏览</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>调制缓存烘焙 <span class="mono tag">--bake-modulations</span></label>
+            <div class="bake-row">
+              <select id="bakeSelect">
+                <option value="none">不烘焙</option>
+                <option value="video">视频参考</option>
+                <option value="audio">音频参考</option>
+                <option value="both">视频 + 音频</option>
+              </select>
+              <span class="help">把每一步的 AdaLN 调制向量预先算好存进模型目录（上游称 modulation bank），只写文件、不生成视频。</span>
+            </div>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <aside class="panel monitor reveal" aria-label="运行监看">
+      <div class="monitor-head">
+        <span class="status" id="statusLabel"><i class="dot"></i><span id="statusText">待机</span></span>
+        <span class="mono time" id="elapsed">00:00</span>
+      </div>
+
+      <div class="banner" id="modelBanner" hidden>
+        <div class="banner-head"><span class="banner-title">模型未就绪</span><span class="mono" id="bannerBadge">0/0</span></div>
+        <p id="bannerText"></p>
+        <div class="banner-bar" id="bannerBarWrap" hidden><i id="bannerBar"></i></div>
+        <div class="banner-actions">
+          <button class="link strong" id="bannerDlLink" data-act="open-download" type="button">下载模型</button>
+          <button class="link" data-act="open-settings" type="button">指定模型目录</button>
+        </div>
+      </div>
+      <div class="warnings" id="warnings" hidden></div>
+
+      <div class="screen" id="screen" data-state="idle">
+        <div class="screen-idle">
+          <div class="ghost">H3</div>
+          <div class="idle-note">等待一次生成</div>
+        </div>
+        <div class="screen-live">
+          <div class="live-top">
+            <span class="live-stage" id="liveStage">初始化引擎</span>
+            <span class="mono live-detail" id="liveDetail"></span>
+          </div>
+          <div class="pct"><b id="pctNum">0</b><span class="pct-sign">%</span></div>
+          <div class="live-sub" id="liveSub">准备中</div>
+        </div>
+        <video class="player" id="player" controls playsinline preload="metadata" hidden></video>
+        <div class="screen-done" id="screenDone" hidden>
+          <div class="done-thumb" id="doneThumb"></div>
+          <div class="done-note" id="doneNote">MKV 为无损封装，请用播放器打开</div>
+        </div>
+        <div class="screen-fail" id="screenFail" hidden>
+          <div class="fail-mark">!</div>
+          <p id="failText"></p>
+        </div>
+      </div>
+
+      <div class="progress-wrap">
+        <div class="bar"><i id="bar"></i></div>
+        <div class="bar-meta">
+          <span id="stageText">尚未开始</span>
+          <span class="mono" id="etaText"></span>
+        </div>
+      </div>
+
+      <div class="errors" id="errors" hidden></div>
+
+      <div class="actions">
+        <button class="btn primary lg" id="btnRun" type="button">
+          <span id="btnRunText">开始生成</span>
+          <kbd>Ctrl ↵</kbd>
+        </button>
+        <div class="actions-row">
+          <button class="btn" id="btnCancel" type="button" disabled>取消</button>
+          <button class="btn" id="btnEstimate" type="button">预估显存</button>
+          <button class="btn" id="btnCmd" type="button">命令</button>
+        </div>
+      </div>
+
+      <ol class="stages" id="stageList"></ol>
+
+      <div class="logbox">
+        <div class="logbox-head">
+          <span class="label">运行日志</span>
+          <div class="logbox-tools">
+            <button class="link" data-act="log-copy" type="button">复制</button>
+            <button class="link" data-act="log-clear" type="button">清空</button>
+            <button class="link demo-link" data-act="log-demo" type="button">界面演示</button>
+          </div>
+        </div>
+        <div class="log" id="logBody" role="log" aria-live="polite">
+          <div class="log-empty">引擎输出会实时出现在这里。</div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <section class="history reveal" aria-label="最近输出">
+    <header class="hhead">
+      <span class="label">最近输出</span>
+      <span class="hint" id="historyHint">还没有生成记录</span>
+    </header>
+    <div class="hgrid" id="historyGrid"></div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="foot-left mono" id="footPaths">引擎 · 模型 · 输出</div>
+  <div class="foot-author">
+    <span>K哥讲AI</span>
+    <span class="foot-sep">·</span>
+    <span>B 站同名</span>
+    <span class="foot-sep">·</span>
+    <span>微信 <button class="link mono" data-act="copy-wechat" title="点击复制微信号" type="button">qformatq</button></span>
+  </div>
+  <div class="foot-right">Ctrl + Enter 开始 · Esc 取消</div>
+</footer>
+
+<dialog class="dlg" id="dlgFs">
+  <div class="dlg-head">
+    <h3>选择媒体文件</h3>
+    <button class="icon-btn" data-act="fs-close" aria-label="关闭">✕</button>
+  </div>
+  <div class="fs-bar">
+    <button class="btn btn-sm" data-act="fs-up" type="button">上级</button>
+    <input id="fsPath" spellcheck="false" aria-label="路径">
+    <button class="btn btn-sm" data-act="fs-go" type="button">前往</button>
+  </div>
+  <div class="fs-roots" id="fsRoots"></div>
+  <div class="fs-list" id="fsList"></div>
+  <div class="dlg-foot">
+    <span class="hint" id="fsHint"></span>
+    <button class="btn" data-act="fs-cancel" type="button">取消</button>
+  </div>
+</dialog>
+
+<dialog class="dlg" id="dlgSettings">
+  <div class="dlg-head">
+    <h3>设置</h3>
+    <button class="icon-btn" data-act="settings-close" aria-label="关闭">✕</button>
+  </div>
+  <div class="dlg-body">
+    <div class="field">
+      <label>生成引擎</label>
+      <div class="segmented" id="engineSeg" role="group" aria-label="生成引擎">
+        <button class="seg is-active" data-engine="ncnn" type="button">ncnn · Vulkan</button>
+        <button class="seg" data-engine="tela" type="button">tela · CUDA</button>
+      </div>
+      <p class="help" id="engineHelp">ncnn 支持 NVIDIA / AMD / Intel；tela 只支持 NVIDIA（RTX 20 系及以上），但快一个数量级。</p>
+      <div class="input-action" id="telaRow" hidden>
+        <input id="cfgTela" spellcheck="false" placeholder="C:\Users\...\tela\bin\tela.exe">
+        <button class="btn btn-sm" data-act="pick-tela" type="button">浏览</button>
+        <button class="btn btn-sm" data-act="tela-doctor" type="button">检测</button>
+      </div>
+      <p class="help mono" id="telaDoctorHint" hidden></p>
+      <p class="help" id="telaWeightsHelp">
+        tela 用自己那套 INT8 权重（和 ncnn 不通用），放在 <span class="mono">~\.tela\models</span>。
+        <button class="link" data-act="tela-download" type="button">下载 tela 权重</button>
+        <span id="telaDlStatus"></span>
+      </p>
+      <div class="bar" id="telaDlBarWrap" hidden><i id="telaDlBar"></i></div>
+    </div>
+    <div class="field">
+      <label for="cfgExe">引擎可执行文件</label>
+      <div class="input-action">
+        <input id="cfgExe" spellcheck="false" placeholder="C:\...\h3-ncnn-vulkan.exe">
+        <button class="btn btn-sm" data-act="pick-exe" type="button">浏览</button>
+      </div>
+      <p class="help">没有引擎？<button class="link" data-act="install-engine" type="button">自动下载 h3-ncnn-vulkan（Windows 版，约 13 MB）</button> <span id="engineInstallHint"></span></p>
+    </div>
+    <div class="field">
+      <label for="cfgModel">模型目录（含 processor、transformer）</label>
+      <div class="input-action">
+        <input id="cfgModel" spellcheck="false" placeholder="C:\...\models\h3">
+        <button class="btn btn-sm" data-act="pick-cfgModel" type="button">浏览</button>
+      </div>
+      <p class="help"><button class="link" data-act="open-download" type="button">下载模型…</button> 约 128 GB 起，支持断点续传。</p>
+    </div>
+    <div class="grid2 tight">
+      <div class="field">
+        <label for="cfgOut">输出目录</label>
+        <div class="input-action">
+          <input id="cfgOut" spellcheck="false">
+          <button class="btn btn-sm" data-act="pick-cfgOut" type="button">浏览</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="cfgTmp">权重换页目录</label>
+        <div class="input-action">
+          <input id="cfgTmp" spellcheck="false" placeholder="可留空">
+          <button class="btn btn-sm" data-act="pick-cfgTmp" type="button">浏览</button>
+        </div>
+      </div>
+    </div>
+    <div class="field">
+      <label>环境</label>
+      <div class="env-table" id="envTable"></div>
+    </div>
+    <div class="field">
+      <label>模型检查</label>
+      <div class="model-groups" id="modelGroups"></div>
+    </div>
+  </div>
+  <div class="dlg-foot">
+    <span class="hint" id="settingsHint"></span>
+    <div class="foot-actions">
+      <button class="btn" data-act="settings-cancel" type="button">取消</button>
+      <button class="btn primary" data-act="settings-save" type="button">保存并检查</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="dlg wide" id="dlgCmd">
+  <div class="dlg-head">
+    <h3>等效命令行</h3>
+    <button class="icon-btn" data-act="cmd-close" aria-label="关闭">✕</button>
+  </div>
+  <div class="dlg-body">
+    <pre class="cmd" id="cmdText"></pre>
+    <p class="help" id="cmdNote">可直接粘贴到 PowerShell 运行。</p>
+  </div>
+  <div class="dlg-foot">
+    <span class="hint" id="cmdHint"></span>
+    <div class="foot-actions">
+      <button class="btn" data-act="cmd-copy" type="button">复制命令</button>
+      <button class="btn primary" data-act="cmd-close" type="button">关闭</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="dlg wide" id="dlgMem">
+  <div class="dlg-head">
+    <h3>显存与内存预算</h3>
+    <button class="icon-btn" data-act="mem-close" aria-label="关闭">✕</button>
+  </div>
+  <div class="dlg-body">
+    <p class="help">下表来自项目文档，使用 50 点调度、Rough 0、WebM 输出。预算填 0 时引擎会自动选择。</p>
+    <table class="mem-table" id="memTable"></table>
+  </div>
+  <div class="dlg-foot">
+    <span class="hint" id="memHint"></span>
+    <button class="btn primary" data-act="mem-close" type="button">知道了</button>
+  </div>
+</dialog>
+
+<dialog class="dlg wide" id="dlgModels">
+  <div class="dlg-head">
+    <h3>下载模型</h3>
+    <button class="icon-btn" data-act="dl-close" aria-label="关闭">✕</button>
+  </div>
+  <div class="dlg-body">
+    <div id="dlSetup">
+      <div class="field">
+        <label for="dlDir">安装到（纯英文路径，直接作为模型目录）</label>
+        <div class="input-action">
+          <input id="dlDir" spellcheck="false" placeholder="D:\H3Model">
+          <button class="btn btn-sm" data-act="dl-browse" type="button">浏览</button>
+        </div>
+        <p class="help" id="dlDisk">—</p>
+      </div>
+      <div class="field">
+        <label>下载内容</label>
+        <div class="dl-sets" id="dlSets"></div>
+      </div>
+      <div class="field">
+        <label>下载源</label>
+        <div class="segmented" id="dlSource" role="group" aria-label="下载源">
+          <button class="seg is-active" data-source="auto" type="button">自动</button>
+          <button class="seg" data-source="hf" type="button">HuggingFace</button>
+          <button class="seg" data-source="modelscope" type="button">ModelScope 镜像</button>
+        </div>
+        <p class="help">自动：优先 HuggingFace，单个文件失败时换 ModelScope 重试。断开后可从已下载的部分继续。</p>
+      </div>
+      <p class="help" id="dlWarn"></p>
+      <p class="help"><button class="link" data-act="copy-hf" type="button">复制命令行下载命令</button>（huggingface-cli 方式）</p>
+    </div>
+    <div id="dlProgress" hidden>
+      <div class="dl-head">
+        <div class="dl-pct"><b id="dlPct">0</b><span>%</span></div>
+        <div class="dl-meta mono">
+          <span id="dlBytes">—</span>
+          <span id="dlSpeed">—</span>
+          <span id="dlEta"></span>
+        </div>
+      </div>
+      <div class="bar"><i id="dlBar"></i></div>
+      <p class="mono dl-current" id="dlCurrent">准备中…</p>
+      <div class="dl-files" id="dlFiles"></div>
+    </div>
+  </div>
+  <div class="dlg-foot">
+    <span class="hint" id="dlHint">模型约 128 GB，耗时取决于带宽。</span>
+    <div class="foot-actions" id="dlActions">
+      <button class="btn" data-act="dl-close" type="button" id="dlCloseBtn">关闭</button>
+      <button class="btn" data-act="dl-reset" type="button" id="dlResetBtn" hidden>重新选择</button>
+      <button class="btn" data-act="dl-pause" type="button" id="dlPauseBtn" hidden>暂停</button>
+      <button class="btn" data-act="dl-resume" type="button" id="dlResumeBtn" hidden>继续</button>
+      <button class="btn" data-act="dl-stop" type="button" id="dlStopBtn" hidden>停止</button>
+      <button class="btn primary" data-act="dl-start" type="button" id="dlStartBtn">开始下载</button>
+    </div>
+  </div>
+</dialog>
+
+<div class="toasts" id="toasts"></div>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

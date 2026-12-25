@@ -1,0 +1,4 @@
+- insert:
+    - id: drama-director
+      name: '@local/drama-director'
+      config: {}

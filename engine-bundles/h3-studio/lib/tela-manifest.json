@@ -1,0 +1,117 @@
+{
+  "repo": "Comfy-Org/MiniMax-H3",
+  "generatedAt": "2026-12-17T00:00:00+08:00",
+  "note": "tela 后端专用权重（INT8），落在 ~/.tela/models。与 ncnn 的 model-manifest.json 完全独立。",
+  "sets": {
+    "video": [
+      "te",
+      "fl",
+      "vae",
+      "pih3"
+    ],
+    "full": [
+      "te",
+      "fl",
+      "ref",
+      "vae",
+      "pih3",
+      "pih3-2"
+    ]
+  },
+  "groups": {
+    "te": {
+      "files": 1,
+      "bytes": 27141342152
+    },
+    "fl": {
+      "files": 1,
+      "bytes": 20970379616
+    },
+    "ref": {
+      "files": 1,
+      "bytes": 20970379616
+    },
+    "vae": {
+      "files": 2,
+      "bytes": 3416319992
+    },
+    "pih3": {
+      "files": 1,
+      "bytes": 2192176240
+    },
+    "pih3-2": {
+      "files": 1,
+      "bytes": 2192176240
+    }
+  },
+  "files": [
+    {
+      "path": "text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors",
+      "size": 27141342152,
+      "group": "te",
+      "repo": "Comfy-Org/MiniMax-H3"
+    },
+    {
+      "path": "diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+      "size": 20970379616,
+      "group": "fl",
+      "repo": "Comfy-Org/MiniMax-H3"
+    },
+    {
+      "path": "diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+      "size": 20970379616,
+      "group": "ref",
+      "repo": "Comfy-Org/MiniMax-H3"
+    },
+    {
+      "path": "vae/minimax_h3_video_vae_int8_convrot.safetensors",
+      "size": 2811065184,
+      "group": "vae",
+      "repo": "Comfy-Org/MiniMax-H3"
+    },
+    {
+      "path": "vae/minimax_h3_audio_vae_fp32.safetensors",
+      "size": 605254808,
+      "group": "vae",
+      "repo": "Comfy-Org/MiniMax-H3"
+    },
+    {
+      "path": "pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors",
+      "size": 2192176240,
+      "group": "pih3",
+      "repo": "Lakonik/pi-H3",
+      "rel": "loras/pi_h3_1_5_4step_dwd_adapter_int8_convrot.safetensors"
+    },
+    {
+      "path": "pi_h3_1_5_2step_dwd_adapter_int8_convrot.safetensors",
+      "size": 2192176240,
+      "group": "pih3-2",
+      "repo": "Lakonik/pi-H3",
+      "rel": "loras/pi_h3_1_5_2step_dwd_adapter_int8_convrot.safetensors"
+    }
+  ],
+  "totals": {
+    "video": {
+      "files": 5,
+      "bytes": 53720218000,
+      "groups": [
+        "te",
+        "fl",
+        "vae",
+        "pih3"
+      ]
+    },
+    "full": {
+      "files": 7,
+      "bytes": 76882773856,
+      "groups": [
+        "te",
+        "fl",
+        "ref",
+        "vae",
+        "pih3",
+        "pih3-2"
+      ]
+    }
+  }
+}

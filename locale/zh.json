@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "K哥导演台",
+    "description": "K哥导演台：对话式 AI 短剧一条龙。输入标题和大致内容，分步完成剧本、角色与音色参考库、分镜，调用本机 h3-studio（MiniMax-H3 / tela）逐镜生成并合成成片；内置套件管家，体检并下载缺失的模型权重。",
+    "detail": "docs/DETAIL.md"
+  }
+}

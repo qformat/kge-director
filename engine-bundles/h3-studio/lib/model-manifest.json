@@ -1,0 +1,329 @@
+{
+ "repo": "nihui-szyl/h3-ncnn",
+ "revision": "main",
+ "generatedAt": "2026-12-15T00:40:00+08:00",
+ "sets": {
+  "t2va": [
+   "base",
+   "pih3",
+   "lora"
+  ],
+  "fl2va": [
+   "base",
+   "pih3",
+   "lora",
+   "fl",
+   "flAudio"
+  ],
+  "full": [
+   "base",
+   "pih3",
+   "lora",
+   "fl",
+   "flAudio",
+   "ref",
+   "extra"
+  ]
+ },
+ "totals": {
+  "t2va": {
+   "files": 26,
+   "bytes": 128815306793,
+   "groups": [
+    "base",
+    "pih3",
+    "lora"
+   ]
+  },
+  "fl2va": {
+   "files": 34,
+   "bytes": 132015399545,
+   "groups": [
+    "base",
+    "pih3",
+    "lora",
+    "fl",
+    "flAudio"
+   ]
+  },
+  "full": {
+   "files": 45,
+   "bytes": 207048714532,
+   "groups": [
+    "base",
+    "pih3",
+    "lora",
+    "fl",
+    "flAudio",
+    "ref",
+    "extra"
+   ]
+  }
+ },
+ "groups": {
+  "base": {
+   "files": 17,
+   "bytes": 127498194981
+  },
+  "lora": {
+   "files": 4,
+   "bytes": 1006768846
+  },
+  "ref": {
+   "files": 9,
+   "bytes": 71726191733
+  },
+  "flAudio": {
+   "files": 2,
+   "bytes": 345548212
+  },
+  "fl": {
+   "files": 6,
+   "bytes": 2854544540
+  },
+  "pih3": {
+   "files": 5,
+   "bytes": 310342966
+  },
+  "extra": {
+   "files": 2,
+   "bytes": 3307123254
+  }
+ },
+ "files": [
+  {
+   "path": "h3/processor/added_tokens.txt",
+   "size": 366,
+   "group": "base"
+  },
+  {
+   "path": "h3/NOTICE",
+   "size": 412,
+   "group": "base"
+  },
+  {
+   "path": "pi_h3_4step_adapter/config.json",
+   "size": 615,
+   "group": "lora",
+   "repo": "Lakonik/pi-H3",
+   "rel": "loras/pi_h3_4step_adapter/config.json"
+  },
+  {
+   "path": "pi_h3_2step_adapter/config.json",
+   "size": 615,
+   "group": "lora",
+   "repo": "Lakonik/pi-H3",
+   "rel": "loras/pi_h3_2step_adapter/config.json"
+  },
+  {
+   "path": "h3/transformer/fl2va/fixed-build/modulations.ncnn.param",
+   "size": 6061,
+   "group": "base"
+  },
+  {
+   "path": "h3/transformer/ref2va/fixed-build/modulations.ncnn.param",
+   "size": 6061,
+   "group": "ref"
+  },
+  {
+   "path": "h3/audio_vae/encoder.ncnn.param",
+   "size": 7256,
+   "group": "flAudio"
+  },
+  {
+   "path": "h3/vae/encoder_spatial.ncnn.param",
+   "size": 13005,
+   "group": "fl"
+  },
+  {
+   "path": "h3/LICENSE",
+   "size": 17604,
+   "group": "base"
+  },
+  {
+   "path": "h3/vae/encoder_temporal.ncnn.param",
+   "size": 19144,
+   "group": "ref"
+  },
+  {
+   "path": "h3/vision/vision_encoder.ncnn.param",
+   "size": 39716,
+   "group": "fl"
+  },
+  {
+   "path": "h3/audio_vae/decoder.ncnn.param",
+   "size": 70145,
+   "group": "base"
+  },
+  {
+   "path": "h3/vae/decoder.ncnn.param",
+   "size": 83992,
+   "group": "base"
+  },
+  {
+   "path": "h3/text_encoder/text_encoder.ncnn.param",
+   "size": 87392,
+   "group": "base"
+  },
+  {
+   "path": "h3/transformer/fl2va/transformer-core.ncnn.param",
+   "size": 140279,
+   "group": "base"
+  },
+  {
+   "path": "h3/transformer/ref2va/transformer-core.ncnn.param",
+   "size": 140279,
+   "group": "ref"
+  },
+  {
+   "path": "h3/processor/vocab.txt",
+   "size": 1521492,
+   "group": "base"
+  },
+  {
+   "path": "h3/processor/merges.txt",
+   "size": 1671839,
+   "group": "base"
+  },
+  {
+   "path": "h3/vision/vision_pos_embed.f32",
+   "size": 10616832,
+   "group": "fl"
+  },
+  {
+   "path": "h3/transformer/pi-h3.safetensors",
+   "size": 19392264,
+   "group": "pih3"
+  },
+  {
+   "path": "h3/transformer/fl2va/fixed-modulations-bf16-pi-h3-2step-none.bin",
+   "size": 38793601,
+   "group": "pih3"
+  },
+  {
+   "path": "h3/transformer/fl2va/fixed-modulations-bf16-pi-h3-2step-video.bin",
+   "size": 58190209,
+   "group": "pih3"
+  },
+  {
+   "path": "h3/transformer/fl2va/fixed-modulations-bf16-pi-h3-4step-none.bin",
+   "size": 77586838,
+   "group": "pih3"
+  },
+  {
+   "path": "h3/transformer/fl2va/fixed-modulations-bf16-pi-h3-4step-video.bin",
+   "size": 116380054,
+   "group": "pih3"
+  },
+  {
+   "path": "h3/vae/encoder_spatial.ncnn.bin",
+   "size": 242386952,
+   "group": "fl"
+  },
+  {
+   "path": "h3/audio_vae/decoder.ncnn.bin",
+   "size": 261417816,
+   "group": "base"
+  },
+  {
+   "path": "h3/audio_vae/encoder.ncnn.bin",
+   "size": 345540956,
+   "group": "flAudio"
+  },
+  {
+   "path": "pi_h3_4step_adapter/diffusion_pytorch_model.safetensors",
+   "size": 503383808,
+   "group": "lora",
+   "repo": "Lakonik/pi-H3",
+   "rel": "loras/pi_h3_4step_adapter/diffusion_pytorch_model.safetensors"
+  },
+  {
+   "path": "pi_h3_2step_adapter/diffusion_pytorch_model.safetensors",
+   "size": 503383808,
+   "group": "lora",
+   "repo": "Lakonik/pi-H3",
+   "rel": "loras/pi_h3_2step_adapter/diffusion_pytorch_model.safetensors"
+  },
+  {
+   "path": "h3/vae/encoder_temporal.ncnn.bin",
+   "size": 721351688,
+   "group": "ref"
+  },
+  {
+   "path": "h3/transformer/fl2va/fixed-modulations-bf16-steps50-none.bin",
+   "size": 940736283,
+   "group": "base"
+  },
+  {
+   "path": "h3/vision/vision_encoder.ncnn.bin",
+   "size": 1185534856,
+   "group": "fl"
+  },
+  {
+   "path": "h3/transformer/fl2va/fixed-modulations-bf16-steps50-audio.bin",
+   "size": 1415953179,
+   "group": "extra"
+  },
+  {
+   "path": "h3/transformer/fl2va/fixed-modulations-bf16-steps50-video.bin",
+   "size": 1415953179,
+   "group": "fl"
+  },
+  {
+   "path": "h3/transformer/ref2va/fixed-modulations-bf16-steps50-audio.bin",
+   "size": 1415953179,
+   "group": "ref"
+  },
+  {
+   "path": "h3/transformer/ref2va/fixed-modulations-bf16-steps50-video.bin",
+   "size": 1415953179,
+   "group": "ref"
+  },
+  {
+   "path": "h3/text_encoder/embedding.bin",
+   "size": 1555824644,
+   "group": "base"
+  },
+  {
+   "path": "h3/transformer/fl2va/fixed-modulations-bf16-steps50-both.bin",
+   "size": 1891170075,
+   "group": "extra"
+  },
+  {
+   "path": "h3/transformer/ref2va/fixed-modulations-bf16-steps50-both.bin",
+   "size": 1891170075,
+   "group": "ref"
+  },
+  {
+   "path": "h3/vae/decoder.ncnn.bin",
+   "size": 9694134328,
+   "group": "base"
+  },
+  {
+   "path": "h3/transformer/fl2va/fixed-build/modulations.ncnn.bin",
+   "size": 26142079912,
+   "group": "base"
+  },
+  {
+   "path": "h3/transformer/ref2va/fixed-build/modulations.ncnn.bin",
+   "size": 26142079912,
+   "group": "ref"
+  },
+  {
+   "path": "h3/transformer/fl2va/transformer-core.ncnn.bin",
+   "size": 40139518216,
+   "group": "base"
+  },
+  {
+   "path": "h3/transformer/ref2va/transformer-core.ncnn.bin",
+   "size": 40139518216,
+   "group": "ref"
+  },
+  {
+   "path": "h3/text_encoder/text_encoder.ncnn.bin",
+   "size": 48760884200,
+   "group": "base"
+  }
+ ],
+ "note": "groups: base/fl/flAudio/ref from nihui-szyl/h3-ncnn; pih3 = pi-H3 support files; lora = Lakonik/pi-H3 adapters"
+}

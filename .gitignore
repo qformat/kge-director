@@ -1,0 +1,16 @@
+node_modules/
+.DS_Store
+Thumbs.db
+*.log
+*.part
+.env
+data/
+logs/
+dist/
+outputs/
+projects/
+voices/
+*.zip
+*.7z
+*.mp4
+*.wav
