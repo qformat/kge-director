@@ -414,6 +414,15 @@ window.__ModuleLoader__.load({
     function fmtQuickTime(n) {
       try { return new Date(n).toLocaleTimeString('zh-CN', { hour12: false, hour: '2-digit', minute: '2-digit' }); } catch { return ''; }
     }
+    function fmtQuickDur(totalSec) {
+      const sec = Math.max(0, Math.round(Number(totalSec) || 0));
+      const m = Math.floor(sec / 60), s = sec % 60;
+      return m > 0 ? `${m} 分 ${String(s).padStart(2, '0')} 秒` : `${s} 秒`;
+    }
+    function fmtQuickClock(totalSec) {
+      const sec = Math.max(0, Math.floor(Number(totalSec) || 0));
+      return String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
+    }
 
     function QuickPanel({ t }) {
       const [kind, setKind] = useState('video');
@@ -426,8 +435,16 @@ window.__ModuleLoader__.load({
       const [busy, setBusy] = useState(false);
       const [uploadBusy, setUploadBusy] = useState('');
       const [tick, setTick] = useState(0);
+      const [nowMs, setNowMs] = useState(Date.now());
       const set = (patch) => setS((v) => ({ ...v, ...patch }));
       const cur = QUICK_KINDS.find((k) => k.id === kind) || QUICK_KINDS[0];
+      const anyRunning = (data.jobs || []).some((j) => j.status === 'running' || j.status === 'queued');
+      useEffect(() => {
+        if (!anyRunning) return undefined;
+        setNowMs(Date.now());
+        const timer = setInterval(() => setNowMs(Date.now()), 1000);
+        return () => clearInterval(timer);
+      }, [anyRunning]);
 
       const onPick = async (e, uploadKind, target) => {
         const picked = Array.from(e.target.files || []);
@@ -565,20 +582,23 @@ window.__ModuleLoader__.load({
           const meta = job.kind === 'video' ? `${qmode} · ${job.width || '—'}×${job.height || '—'} · ${job.durationSec || '—'} 秒 · seed ${job.seed ?? '—'}`
             : job.kind === 'image' ? `${job.width || '—'}×${job.height || '—'} · seed ${job.seed ?? '—'}`
               : `${job.durationSec || '—'} 秒 · ${job.bpm || '—'} BPM · seed ${job.seed ?? '—'}`;
+          const estimateSec = Number(job.estimateSec) || 0;
+          const elapsedSec = running ? Math.max(0, (nowMs - Number(job.createdAt || nowMs)) / 1000) : Math.max(0, ((Number(job.finishedAt) || nowMs) - Number(job.createdAt || nowMs)) / 1000);
+          const timePct = estimateSec ? Math.min(95, Math.max(2, Math.round((elapsedSec * 100) / estimateSec))) : 0;
           return h('article', { key: job.id, className: 'dd-quick-job is-' + job.status },
             h('div', { className: 'dd-quick-result' },
               job.output && job.status === 'done' && job.kind === 'image' ? h('img', { className: 'dd-quick-media', src: fileUrl(job.output), alt: job.prompt }) : null,
               job.output && job.status === 'done' && job.kind === 'video' ? h('video', { className: 'dd-quick-media', src: fileUrl(job.output), controls: true, preload: 'metadata' }) : null,
               job.output && job.status === 'done' && job.kind === 'music' ? h('div', { className: 'dd-quick-audio' }, h('div', { className: 'dd-quick-wave' }, '♪'), h('audio', { src: fileUrl(job.output), controls: true, preload: 'metadata' })) : null,
               running ? h('div', { className: 'dd-quick-progress' },
-                h('div', { className: 'dd-quick-progress-top' }, h('strong', null, label + ' · ' + (job.stage || '生成中')), h('span', null, `${Math.round(job.progress || 0)}%`)),
-                h('div', { className: 'dd-quick-progressbar' }, h('div', { style: { width: Math.max(2, Math.min(100, job.progress || 2)) + '%' } })),
-                h('span', { className: 'dd-quick-progress-note' }, job.estimateSec ? `预计约 ${Math.max(1, Math.round(job.estimateSec / 60))} 分钟 · 可切到别处，生成不中断` : '正在本机 GPU 处理，请稍候…')) : null,
+                h('div', { className: 'dd-quick-progress-top' }, h('strong', null, label + ' · ' + (job.stage || '生成中')), h('span', { className: 'dd-quick-elapsed' }, `已用时 ${fmtQuickClock(elapsedSec)}`)),
+                h('div', { className: 'dd-quick-progressbar' + (estimateSec ? '' : ' is-indeterminate') }, h('div', estimateSec ? { style: { width: timePct + '%' } } : null)),
+                h('span', { className: 'dd-quick-progress-note' }, estimateSec ? `预计约 ${fmtQuickDur(estimateSec)}（按预估耗时显示进度条，实际以完成为准） · 可切到别处，生成不中断` : '正在本机 GPU 处理，请稍候… · 可切到别处，生成不中断')) : null,
               job.status === 'error' ? h('div', { className: 'dd-quick-errorbox' }, h('strong', null, label + ' · 没有生成成功'), h('span', null, job.error || '未知错误')) : null),
             h('div', { className: 'dd-quick-job-body' },
               h('div', { className: 'dd-quick-job-head' }, h('span', { className: 'dd-quick-kind' }, label), h('span', { className: 'dd-quick-status is-' + job.status }, job.status === 'done' ? '已完成' : job.status === 'running' ? '生成中' : job.status === 'queued' ? '排队中' : '失败'), h('span', { className: 'dd-quick-time' }, fmtQuickTime(job.createdAt))),
               h('p', { className: 'dd-quick-job-prompt' }, job.prompt),
-              h('div', { className: 'dd-quick-meta' }, h('span', null, job.model || ''), h('span', null, meta)),
+              h('div', { className: 'dd-quick-meta' }, h('span', null, job.model || ''), h('span', null, meta), job.finishedAt ? h('span', { className: 'dd-quick-duration' }, `耗时 ${fmtQuickDur(elapsedSec)}`) : null),
               job.status !== 'running' && job.status !== 'queued' ? h('div', { className: 'dd-quick-actions' },
                 job.status === 'done' && job.output ? h('a', { className: 'dd-btn dd-btn-sm', href: fileUrl(job.output) + '&download=1', download: true }, '下载到本地') : null,
                 h('button', { className: 'dd-btn dd-btn-sm dd-quick-del', type: 'button', onClick: () => removeJob(job) }, '删除')) : null));
@@ -2109,6 +2129,11 @@ video.dd-quick-media { max-height: 390px; aspect-ratio: 16 / 9; }
 .dd-quick-progressbar { height: 4px; background: rgba(255, 255, 255, .09); border-radius: 2px; overflow: hidden; }
 .dd-quick-progressbar > div { height: 100%; background: var(--kg-accent); border-radius: 2px; transition: width .5s ease; }
 .dd-quick-progress-note { display: block; font-size: 11.5px; color: var(--kg-muted); margin-top: 10px; }
+.dd-quick-progress-top .dd-quick-elapsed { color: var(--kg-accent); font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .02em; white-space: nowrap; }
+.dd-quick-progressbar.is-indeterminate > div { width: 36%; animation: dd-quick-indeterminate 1.35s ease-in-out infinite; }
+.dd-quick-duration { color: var(--kg-accent); font-weight: 600; }
+@keyframes dd-quick-indeterminate { from { transform: translateX(-120%); } to { transform: translateX(320%); } }
+@media (prefers-reduced-motion: reduce) { .dd-quick-progressbar.is-indeterminate > div { animation: none; width: 100%; } }
 .dd-quick-errorbox { width: 100%; box-sizing: border-box; padding: 22px 24px; display: flex; flex-direction: column; gap: 6px; }
 .dd-quick-errorbox strong { color: #e28b7a; font-size: 13px; }
 .dd-quick-errorbox span { color: var(--kg-muted); font-size: 12px; line-height: 1.65; overflow-wrap: anywhere; }
