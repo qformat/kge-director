@@ -1420,7 +1420,8 @@ window.__ModuleLoader__.load({
           h('span', { className: 'dd-mark' }, h(Icon, { size: 24, active: true })),
           h('span', { className: 'dd-brandtext' },
             h('span', { className: 'dd-kicker' }, 'K-GE DIRECTOR  /  AI FILM STUDIO'),
-            h('span', { className: 'dd-title' }, t('panel.title')))),
+            h('span', { className: 'dd-title' }, t('panel.title')),
+            h('span', { className: 'dd-byline' }, h('b', null, '作者 · B站「K哥讲AI」'), h('span', null, '微信 · qformatq')))),
         h('select', {
           className: 'dd-select', value: state.activeProjectId || '',
           onChange: (e) => e.target.value && selectProject(e.target.value),
@@ -1439,16 +1440,12 @@ window.__ModuleLoader__.load({
       const topNav = h('nav', { className: 'dd-topnav' }, [
         ['quick', t('nav.quick')], ['project', t('nav.project')], ['kit', t('nav.kit')],
       ].map(([id, label]) => h('button', { key: id, className: 'dd-topnav-item' + (view === id ? ' is-on' : ''), onClick: () => setView(id) }, label)));
-      const authorFooter = h('footer', { className: 'dd-author' },
-        h('span', null, '作者 · B站「K哥讲AI」'),
-        h('span', null, '微信 · qformatq'));
-
       const importForm = showImport ? h('div', { className: 'dd-create-wrap' },
         h(ImportForm, { t, onDone: () => { setShowImport(false); refresh(); }, onCancel: () => setShowImport(false) })) : null;
 
       /* no project yet → hero + create form */
-      if (view === 'kit') return h('div', { className: 'dd-page dd-kitpage' }, h('style', null, CSS), head, topNav, h(KitPanel, { t }), authorFooter);
-      if (view === 'quick') return h('div', { className: 'dd-page dd-quickpage' }, h('style', null, CSS), head, topNav, h(QuickPanel, { t }), authorFooter);
+      if (view === 'kit') return h('div', { className: 'dd-page dd-kitpage' }, h('style', null, CSS), head, topNav, h(KitPanel, { t }));
+      if (view === 'quick') return h('div', { className: 'dd-page dd-quickpage' }, h('style', null, CSS), head, topNav, h(QuickPanel, { t }));
       if (!project || showCreate) {
         return h('div', { className: 'dd-page' }, h('style', null, CSS), head, topNav,
           importForm,
@@ -1463,7 +1460,7 @@ window.__ModuleLoader__.load({
               onCancel: project ? () => setShowCreate(false) : null,
             }),
             err ? h('p', { className: 'dd-err' }, t('error') + ': ' + err) : null,
-          ), authorFooter);
+          ));
       }
 
       const stageIdx = STAGES.indexOf(project.stage);
@@ -1772,7 +1769,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'dd-left' }, tabs, h('section', { className: 'dd-body' }, body),
             !engine.reachable ? h('p', { className: 'dd-small dd-muted dd-foot' }, t('engine.offhint')) : null,
             err ? h('p', { className: 'dd-err' }, t('error') + ': ' + err) : null),
-          h(ChatPane, { key: project.id, ctx, t, project, seed: chatSeed })), authorFooter);
+          h(ChatPane, { key: project.id, ctx, t, project, seed: chatSeed })));
     }
 
     /* ------------------------------------------------------------ css */
@@ -2105,8 +2102,8 @@ window.__ModuleLoader__.load({
 .dd-topnav-item { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--kg-muted); padding: 9px 16px 11px; font-family: inherit; font-size: 13px; font-weight: 600; letter-spacing: .02em; cursor: pointer; transition: color .18s ease, border-color .18s ease; }
 .dd-topnav-item:hover { color: var(--kg-fg); }
 .dd-topnav-item.is-on { color: var(--kg-fg); border-bottom-color: var(--kg-accent); }
-.dd-author { max-width: 1200px; margin: 34px auto 0; padding-top: 14px; border-top: 1px solid var(--kg-line); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 18px; color: var(--kg-muted); font-size: 11.5px; letter-spacing: .02em; }
-.dd-author span:first-child { color: var(--kg-fg); }
+.dd-page .dd-byline { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 2px; font-size: 10.5px; line-height: 1.35; letter-spacing: .03em; color: var(--kg-muted); }
+.dd-page .dd-byline b { color: var(--kg-accent); font-weight: 600; }
 
 /* 快速生成 */
 .dd-quick-wrap { max-width: 1200px; margin: 0 auto; }
