@@ -434,6 +434,7 @@ window.__ModuleLoader__.load({
       const [err, setErr] = useState('');
       const [busy, setBusy] = useState(false);
       const [uploadBusy, setUploadBusy] = useState('');
+      const [cancelBusy, setCancelBusy] = useState(false);
       const [tick, setTick] = useState(0);
       const [nowMs, setNowMs] = useState(Date.now());
       const set = (patch) => setS((v) => ({ ...v, ...patch }));
@@ -517,6 +518,16 @@ window.__ModuleLoader__.load({
           setErr(''); setTick((v) => v + 1);
         } catch (e) { setErr(String((e && e.message) || e)); }
       };
+      const cancelJob = async (job) => {
+        if (cancelBusy) return;
+        setCancelBusy(true); setErr('');
+        try {
+          await postJson('/drama-director/quick/cancel', { id: job.id });
+          setData((d) => ({ ...d, jobs: (d.jobs || []).map((x) => x.id === job.id ? { ...x, stage: '正在停止…' } : x) }));
+          setTick((v) => v + 1);
+        } catch (e) { setErr(String((e && e.message) || e)); }
+        finally { setCancelBusy(false); }
+      };
 
       const field = (label, control) => h('label', { className: 'dd-quick-field' }, h('span', null, label), control);
       const select = (value, values, onChange) => h('select', { value, onChange: (e) => onChange(e.target.value) }, values.map(([v, label]) => h('option', { key: v, value: v }, label)));
@@ -593,10 +604,13 @@ window.__ModuleLoader__.load({
               running ? h('div', { className: 'dd-quick-progress' },
                 h('div', { className: 'dd-quick-progress-top' }, h('strong', null, label + ' · ' + (job.stage || '生成中')), h('span', { className: 'dd-quick-elapsed' }, `已用时 ${fmtQuickClock(elapsedSec)}`)),
                 h('div', { className: 'dd-quick-progressbar' + (estimateSec ? '' : ' is-indeterminate') }, h('div', estimateSec ? { style: { width: timePct + '%' } } : null)),
-                h('span', { className: 'dd-quick-progress-note' }, estimateSec ? `预计约 ${fmtQuickDur(estimateSec)}（按预估耗时显示进度条，实际以完成为准） · 可切到别处，生成不中断` : '正在本机 GPU 处理，请稍候… · 可切到别处，生成不中断')) : null,
-              job.status === 'error' ? h('div', { className: 'dd-quick-errorbox' }, h('strong', null, label + ' · 没有生成成功'), h('span', null, job.error || '未知错误')) : null),
+                h('div', { className: 'dd-quick-progress-foot' },
+                  h('span', { className: 'dd-quick-progress-note' }, estimateSec ? `预计约 ${fmtQuickDur(estimateSec)}（按预估耗时显示进度条，实际以完成为准） · 可切到别处，生成不中断` : '正在本机 GPU 处理，请稍候… · 可切到别处，生成不中断'),
+                  h('button', { type: 'button', className: 'dd-quick-stop', disabled: cancelBusy || job.stage === '正在停止…', onClick: () => cancelJob(job) }, cancelBusy || job.stage === '正在停止…' ? '正在停止…' : '停止生成'))) : null,
+              job.status === 'error' ? h('div', { className: 'dd-quick-errorbox' }, h('strong', null, label + ' · 没有生成成功'), h('span', null, job.error || '未知错误')) : null,
+              job.status === 'cancelled' ? h('div', { className: 'dd-quick-cancelled' }, h('strong', null, label + ' · 已停止生成'), h('span', null, '本次没有保存产物，可以修改提示词或参数后重新提交。')) : null),
             h('div', { className: 'dd-quick-job-body' },
-              h('div', { className: 'dd-quick-job-head' }, h('span', { className: 'dd-quick-kind' }, label), h('span', { className: 'dd-quick-status is-' + job.status }, job.status === 'done' ? '已完成' : job.status === 'running' ? '生成中' : job.status === 'queued' ? '排队中' : '失败'), h('span', { className: 'dd-quick-time' }, fmtQuickTime(job.createdAt))),
+              h('div', { className: 'dd-quick-job-head' }, h('span', { className: 'dd-quick-kind' }, label), h('span', { className: 'dd-quick-status is-' + job.status }, job.status === 'done' ? '已完成' : job.status === 'running' ? '生成中' : job.status === 'queued' ? '排队中' : job.status === 'cancelled' ? '已停止' : '失败'), h('span', { className: 'dd-quick-time' }, fmtQuickTime(job.createdAt))),
               h('p', { className: 'dd-quick-job-prompt' }, job.prompt),
               h('div', { className: 'dd-quick-meta' }, h('span', null, job.model || ''), h('span', null, meta), job.finishedAt ? h('span', { className: 'dd-quick-duration' }, `耗时 ${fmtQuickDur(elapsedSec)}`) : null),
               job.status !== 'running' && job.status !== 'queued' ? h('div', { className: 'dd-quick-actions' },
@@ -2129,6 +2143,11 @@ video.dd-quick-media { max-height: 390px; aspect-ratio: 16 / 9; }
 .dd-quick-progressbar { height: 4px; background: rgba(255, 255, 255, .09); border-radius: 2px; overflow: hidden; }
 .dd-quick-progressbar > div { height: 100%; background: var(--kg-accent); border-radius: 2px; transition: width .5s ease; }
 .dd-quick-progress-note { display: block; font-size: 11.5px; color: var(--kg-muted); margin-top: 10px; }
+.dd-quick-progress-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }
+.dd-quick-progress-foot .dd-quick-progress-note { margin-top: 0; flex: 1; }
+.dd-quick-stop { flex: none; border: 1px solid rgba(226, 139, 122, .5); background: rgba(226, 139, 122, .08); color: #e28b7a; border-radius: 10px; padding: 6px 14px; font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer; transition: background-color .18s ease, border-color .18s ease; }
+.dd-quick-stop:hover { background: rgba(226, 139, 122, .16); border-color: #e28b7a; }
+.dd-quick-stop:disabled { opacity: .55; cursor: not-allowed; }
 .dd-quick-progress-top .dd-quick-elapsed { color: var(--kg-accent); font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .02em; white-space: nowrap; }
 .dd-quick-progressbar.is-indeterminate > div { width: 36%; animation: dd-quick-indeterminate 1.35s ease-in-out infinite; }
 .dd-quick-duration { color: var(--kg-accent); font-weight: 600; }
@@ -2137,6 +2156,9 @@ video.dd-quick-media { max-height: 390px; aspect-ratio: 16 / 9; }
 .dd-quick-errorbox { width: 100%; box-sizing: border-box; padding: 22px 24px; display: flex; flex-direction: column; gap: 6px; }
 .dd-quick-errorbox strong { color: #e28b7a; font-size: 13px; }
 .dd-quick-errorbox span { color: var(--kg-muted); font-size: 12px; line-height: 1.65; overflow-wrap: anywhere; }
+.dd-quick-cancelled { width: 100%; box-sizing: border-box; padding: 26px 24px; display: flex; flex-direction: column; gap: 6px; }
+.dd-quick-cancelled strong { color: var(--kg-fg); font-size: 13px; }
+.dd-quick-cancelled span { color: var(--kg-muted); font-size: 12px; line-height: 1.65; }
 .dd-quick-job-body { padding: 13px 16px 15px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .dd-quick-job-head { display: flex; align-items: center; gap: 8px; }
 .dd-quick-kind { font-size: 11px; font-weight: 700; color: var(--kg-accent); border: 1px solid rgba(143, 211, 200, .35); border-radius: 999px; padding: 2px 8px; }
@@ -2144,6 +2166,7 @@ video.dd-quick-media { max-height: 390px; aspect-ratio: 16 / 9; }
 .dd-quick-status.is-done { color: var(--kg-accent); border-color: rgba(143, 211, 200, .35); }
 .dd-quick-status.is-running, .dd-quick-status.is-queued { color: #d8c193; border-color: rgba(216, 193, 147, .32); }
 .dd-quick-status.is-error { color: #e28b7a; border-color: rgba(226, 139, 122, .35); }
+.dd-quick-status.is-cancelled { color: var(--kg-muted); border-color: var(--kg-line); }
 .dd-quick-time { margin-left: auto; font-size: 11px; color: var(--kg-muted); }
 .dd-quick-job-prompt { margin: 0; font-size: 12.5px; color: var(--kg-fg); line-height: 1.65; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .dd-quick-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--kg-muted); font-size: 11px; }

@@ -191,6 +191,7 @@ export function apply(ctx, config = {}) {
   }
   async function runQuickVideo(q, args) {
     try {
+      if (q.cancelRequested) { q.status = 'cancelled'; q.stage = '已停止'; q.finishedAt = Date.now(); saveQuickJobs(); return; }
       q.status = 'running'; q.stage = '检查本机引擎与显存'; saveQuickJobs();
       await guardQuickExclusive();
       let st = null;
@@ -234,12 +235,14 @@ export function apply(ctx, config = {}) {
       catch (e) { if (e.status === 409) throw new Error('H3 引擎已有任务在运行，稍后再试'); throw e; }
       const runId = result?.run?.id || result?.id || '';
       q.runId = runId; saveQuickJobs();
+      if (q.cancelRequested) { try { await h3.cancel(runId); } catch {} throw new Error('已停止'); }
       for (let i = 0; i < 900; i += 1) {
         await sleepMs(2500);
+        if (q.cancelRequested && !q.cancelSent) { q.cancelSent = true; try { await h3.cancel(runId); } catch {} }
         let runs;
         try { runs = await h3.runs({ allowStart: false }); } catch { continue; }
         const r = (runs.runs || []).find((x) => x.id === runId);
-        if (!r) continue;
+        if (!r) { if (q.cancelRequested) throw new Error('已停止'); continue; }
         if (Number.isFinite(Number(r.pct))) q.progress = Math.max(0, Math.min(99, Math.round(Number(r.pct))));
         if (r.stage) q.stage = String(r.stage);
         if (r.status === 'done') {
@@ -248,15 +251,18 @@ export function apply(ctx, config = {}) {
           }
           throw new Error('H3 报告完成但未找到输出文件');
         }
-        if (r.status === 'failed' || r.status === 'cancelled') throw new Error(r.error || ('H3 任务' + r.status));
+        if (r.status === 'failed' || r.status === 'cancelled') throw new Error(q.cancelRequested ? '已停止' : (r.error || ('H3 任务' + r.status)));
       }
       throw new Error('等待 H3 任务超时');
     } catch (e) {
-      q.status = 'error'; q.stage = '失败'; q.error = String(e.message || e); q.finishedAt = Date.now(); saveQuickJobs();
+      if (q.cancelRequested || String(e.message || e) === '已停止') { q.status = 'cancelled'; q.stage = '已停止'; q.error = ''; }
+      else { q.status = 'error'; q.stage = '失败'; q.error = String(e.message || e); }
+      q.finishedAt = Date.now(); saveQuickJobs();
     }
   }
   async function runQuickImage(q, args) {
     try {
+      if (q.cancelRequested) { q.status = 'cancelled'; q.stage = '已停止'; q.finishedAt = Date.now(); saveQuickJobs(); return; }
       q.status = 'running'; q.stage = '检查本机引擎与显存'; saveQuickJobs();
       await guardQuickExclusive();
       let st = null; try { st = await h3.state({ allowStart: false }); } catch {}
@@ -265,6 +271,7 @@ export function apply(ctx, config = {}) {
       if (await comfy.queueBusy()) throw new Error('ComfyUI 队列里已有任务，稍后再试');
       const up = await comfy.ensure();
       if (!up.ok) throw new Error(up.error || 'ComfyUI 不可用，请先到套件管家安装/启动');
+      if (q.cancelRequested) throw new Error('已停止');
       const map = { '1:1': [1024, 1024], '3:4': [768, 1024], '4:3': [1024, 768], '16:9': [1280, 736] };
       const [width, height] = map[args.aspect] || map['1:1'];
       const seed = Number.isFinite(Number(args.seed)) && Number(args.seed) !== 0 ? Math.round(Number(args.seed)) : Math.floor(Math.random() * 1000000);
@@ -275,19 +282,22 @@ export function apply(ctx, config = {}) {
       });
       q.stage = '提交 ComfyUI 生图'; saveQuickJobs();
       const promptId = await comfy.submit(wf);
-      q.progress = 20; saveQuickJobs();
+      q.promptId = promptId; q.progress = 20; saveQuickJobs();
       let images;
-      try { images = await comfy.waitImages(promptId, 300000); }
+      try { images = await comfy.waitImages(promptId, 300000, () => !!q.cancelRequested); }
       finally { try { await comfy.free(); } catch {} }
       const out = path.join(quickRoot, q.id + '.png');
       await comfy.saveImage(images[0], out);
       q.status = 'done'; q.progress = 100; q.stage = '完成'; q.output = out; q.finishedAt = Date.now(); saveQuickJobs();
     } catch (e) {
-      q.status = 'error'; q.stage = '失败'; q.error = String(e.message || e); q.finishedAt = Date.now(); saveQuickJobs();
+      if (q.cancelRequested || String(e.message || e) === '已停止') { q.status = 'cancelled'; q.stage = '已停止'; q.error = ''; }
+      else { q.status = 'error'; q.stage = '失败'; q.error = String(e.message || e); }
+      q.finishedAt = Date.now(); saveQuickJobs();
     }
   }
   async function runQuickMusic(q, args) {
     try {
+      if (q.cancelRequested) { q.status = 'cancelled'; q.stage = '已停止'; q.finishedAt = Date.now(); saveQuickJobs(); return; }
       q.status = 'running'; q.stage = '检查本机引擎与显存'; saveQuickJobs();
       await guardQuickExclusive();
       let st = null; try { st = await h3.state({ allowStart: false }); } catch {}
@@ -298,16 +308,23 @@ export function apply(ctx, config = {}) {
       const bpm = Math.max(30, Math.min(240, Math.round(Number(args.bpm) || 90)));
       const seed = Number.isFinite(Number(args.seed)) && Number(args.seed) !== 0 ? Math.round(Number(args.seed)) : Math.floor(Math.random() * 1000000);
       Object.assign(q, { durationSec, bpm, seed, model: 'ACE-Step 1.5 · ComfyUI', mode: 'music' });
+      if (q.cancelRequested) throw new Error('已停止');
       musicJob.active = true; q.stage = 'ACE-Step 编曲生成中'; q.progress = 15; saveQuickJobs();
       try {
-        const out = await music.generate({ prompt: args.prompt, durationSec, seed, bpm, steps: 8, lyrics: String(args.lyrics || ''), filenamePrefix: 'audio/quick-' + q.id, timeoutMs: 1800000 });
+        const out = await music.generate({
+          prompt: args.prompt, durationSec, seed, bpm, steps: 8, lyrics: String(args.lyrics || ''), filenamePrefix: 'audio/quick-' + q.id, timeoutMs: 1800000,
+          shouldStop: () => !!q.cancelRequested,
+          onPromptId: (pid) => { q.promptId = pid; saveQuickJobs(); },
+        });
         fs.mkdirSync(quickRoot, { recursive: true });
         const dst = path.join(quickRoot, q.id + '.flac');
         fs.writeFileSync(dst, out.buf);
         q.status = 'done'; q.progress = 100; q.stage = '完成'; q.output = dst; q.finishedAt = Date.now(); saveQuickJobs();
       } finally { musicJob.active = false; }
     } catch (e) {
-      q.status = 'error'; q.stage = '失败'; q.error = String(e.message || e); q.finishedAt = Date.now(); saveQuickJobs();
+      if (q.cancelRequested || String(e.message || e) === '已停止') { q.status = 'cancelled'; q.stage = '已停止'; q.error = ''; }
+      else { q.status = 'error'; q.stage = '失败'; q.error = String(e.message || e); }
+      q.finishedAt = Date.now(); saveQuickJobs();
     }
   }
   function startQuick(kind, args = {}) {
@@ -1865,6 +1882,21 @@ export function apply(ctx, config = {}) {
         quickJobs.splice(idx, 1);
         saveQuickJobs();
         return json(res, 200, { ok: true, id: q.id, removedFile: q.output || '' });
+      } catch (e) { return json(res, 400, { error: String(e.message || e) }); }
+    }
+    if (req.method === 'POST' && sub === '/quick/cancel') {
+      try {
+        const body = await readBody(req);
+        const q = quickJobs.find((x) => x.id === body.id);
+        if (!q) return json(res, 404, { error: '这条作品记录不存在' });
+        if (q.status !== 'running' && q.status !== 'queued') return json(res, 409, { error: '这个任务已经结束，无需停止' });
+        q.cancelRequested = true; q.stage = '正在停止…'; saveQuickJobs();
+        if (q.kind === 'video' && q.runId) {
+          try { h3.cancel(q.runId).catch(() => {}); } catch {}
+        } else if ((q.kind === 'image' || q.kind === 'music') && q.promptId) {
+          try { comfy.api('/interrupt', { method: 'POST', body: {}, timeoutMs: 8000 }).catch(() => {}); } catch {}
+        }
+        return json(res, 200, { ok: true, job: publicQuick(q) });
       } catch (e) { return json(res, 400, { error: String(e.message || e) }); }
     }
     if (req.method === 'POST' && sub === '/quick/upload') {

@@ -81,3 +81,5 @@ DSH 的对话式短剧导演台插件。用户通过侧边栏「K哥导演台」
 - 删除：POST /drama-director/quick/delete {id} 删除非运行中的作品记录；只清理位于 quick 输出目录内的产物文件，不碰项目或上传参考图。
 
 - 计时（v0.2.3）：快速生成运行中每秒刷新已用时（mm:ss），视频显示按预估耗时的进度条，无预估的图片/音乐显示流动进度；完成后在作品信息里显示总耗时（分/秒）。
+
+- 停止生成（v0.2.4）：运行中卡片提供「停止生成」；POST /drama-director/quick/cancel {id} 标记取消，视频调用 H3 /api/run/:id/cancel，图片/音乐调用 ComfyUI /interrupt；Job 状态转为 cancelled（不保留产物、可删除），退出码/半成品不会写入历史作品。
