@@ -26,14 +26,32 @@ DeepSeek Harness（DSH）的 AI 短剧制作插件：从标题和故事梗概出
 
 ## 安装
 
-当前通过 GitHub 源码分发，未上架 DSH 插件市场：
+### 方式一：双击一键安装包（推荐）
 
-1. 下载本仓库或 Releases 中的版本，解压到纯英文目录（例如 `D:\KGeDirector-plugin`）。
-2. 在 DSH 的「插件 → 添加插件」中选择该目录，或通过插件管理器将目录作为本地 bundle 安装。
-3. 重新加载 DSH 后，侧边栏会出现「K哥导演台」。
-4. 打开面板进入「套件管家」，按提示安装缺失组件和模型。
+1. 下载 [最新 Release](https://github.com/qformat/kge-director/releases/latest) 中的 `KGeDirector-Setup-0.3.0.exe`。
+2. 先安装并启动过一次 DeepSeek Harness，然后**双击安装包 → 点「一键安装」**。无需管理员权限，也不需要手动改配置。
+3. **完全退出并重新打开 DSH**。左侧出现「K哥导演台」→ 打开它 → 顶部「套件管家」→ 按提示安装缺失引擎与模型。
 
-插件自身无 npm 依赖；第三方引擎与模型不随仓库分发，由套件管家按需从官方地址下载，或由用户自行安装。
+安装器会做三件事：把插件释放到 `%LOCALAPPDATA%\KGeDirector\plugin`；把它登记到 DSH 的 `desktop` profile（同时备份原 `package.json`）；建立 `node_modules\@local\drama-director` 本地链接。
+
+> Windows SmartScreen 可能提示“未知发布者”，因为目前没有代码签名证书：点「更多信息」→「仍要运行」即可。安装器不会下载任何引擎/模型，也不会修改你的项目。
+>
+> 如安装器提示找不到 DSH 配置：先安装并启动登录一次 DSH Desktop，再重新运行安装包。
+
+安装包只包含 K哥导演台插件本体（无需联网下载），不含模型、tela、ComfyUI 等大组件。首次使用时，套件管家会按需下载这些组件。
+
+### 方式二：手动添加插件（源码）
+
+未上架 DSH 插件市场。可以下载本仓库 `main` 分支 ZIP，解压到纯英文目录（例如 `D:\KGeDirector-plugin`），然后在 DSH 的「插件 → 添加插件」中选择该目录并启用；重启 DSH 后侧边栏出现「K哥导演台」。
+
+插件自身无 npm 依赖；第三方引擎与模型不随仓库分发。
+
+### 安装后：第一次必须补的两类东西
+
+- 打开「套件管家」，安装 `h3-studio`、`ffmpeg`、`tela`、`ComfyUI`、`Krea 2 模型包`（以及可选的 Breeze TTS 2）。
+- **H3 视频模型权重不在套件管家的一键列表里**：打开 h3-studio 的模型页面，在「模型未就绪」横幅点「下载模型」，选择 tela 那套权重（约 53–77 GB，放纯英文路径）；已有权重的用户直接指向已有目录。
+
+安装器源码在 [installer/KGeInstaller.cs](installer/KGeInstaller.cs)。它只写用户目录和 DSH 的 desktop profile，不碰系统目录。
 
 ## 配置
 

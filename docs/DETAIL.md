@@ -93,3 +93,9 @@ DeepSeek Harness（DSH）的对话式短剧制作插件。用户通过侧边栏�
 - 默认数据与套件根目录：`%PUBLIC%\KGeDirector`；项目输出在 `outputsRoot/quick/` 与 `outputsRoot/drama/` 等。
 - 自有代码：MIT License。
 - 第三方组件与模型：遵循各自许可，详见仓库根目录 `THIRD_PARTY_NOTICES.md`。
+
+## 一键安装包（0.3.0）
+
+- installer/KGeInstaller.cs 为 .NET Framework 4.x WinForms 安装器源码；编译只需 Windows 自带 csc，无额外依赖。
+- 安装器内嵌当前版本插件 zip；复制到 %LOCALAPPDATA%\\KGeDirector\\plugin，修改 DSH desktop profile 的 package.json 增加 @local/drama-director 依赖与 bundle，并建 node_modules 的 junction。原 package.json 自动备份为 package.json.kge-backup-*。
+- 已验证：临时 profile 上全新安装、重复安装幂等、含空格路径均成功。
