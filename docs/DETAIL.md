@@ -1,8 +1,8 @@
-# K哥导演台 · 实现说明
+# 一条过 · H3 导演台 · 实现说明
 
 ## 定位
 
-DeepSeek Harness（DSH）的对话式短剧制作插件。用户通过侧边栏「K哥导演台」或 `drama_*` 工具完成剧本、角色、分镜、视频生成与成片；本机推理引擎由套件管家安装和管理，通过 HTTP 或命令行调用。
+DeepSeek Harness（DSH）的本地短剧制作插件，英文显示名 H3 Director，中文名「一条过 · H3 导演台」，作者 B站「K哥讲AI」。用户通过侧边栏「一条过 · H3 导演台」或 `drama_*` 工具完成剧本、角色、分镜、视频生成与成片；本机推理引擎由套件管家安装和管理，通过 HTTP 或命令行调用。
 
 ## 模块
 
@@ -94,8 +94,8 @@ DeepSeek Harness（DSH）的对话式短剧制作插件。用户通过侧边栏�
 - 自有代码：MIT License。
 - 第三方组件与模型：遵循各自许可，详见仓库根目录 `THIRD_PARTY_NOTICES.md`。
 
-## 一键安装包（0.3.0）
+## 一键安装包（0.4.0）
 
 - installer/KGeInstaller.cs 为 .NET Framework 4.x WinForms 安装器源码；编译只需 Windows 自带 csc，无额外依赖。
-- 安装器内嵌当前版本插件 zip；复制到 %LOCALAPPDATA%\\KGeDirector\\plugin，修改 DSH desktop profile 的 package.json 增加 @local/drama-director 依赖与 bundle，并建 node_modules 的 junction。原 package.json 自动备份为 package.json.kge-backup-*。
-- 已验证：临时 profile 上全新安装、重复安装幂等、含空格路径均成功。
+- 安装器内嵌当前版本插件 zip；复制到 %LOCALAPPDATA%\\KGeDirector\\plugin，修改 DSH desktop profile 的 package.json 增加 dsh-tela-h3-director 依赖与 bundle，并建 node_modules 的 junction；从 v0.3.0 的 @local/drama-director 会自动迁移并移除旧依赖/旧链接。原 package.json 自动备份为 package.json.kge-backup-*。
+- 已验证：临时 profile 上全新安装、从 v0.3.0 迁移、重复安装幂等、含空格路径均成功。

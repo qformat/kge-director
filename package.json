@@ -1,9 +1,8 @@
 {
-  "name": "@local/drama-director",
-  "version": "0.3.0",
-  "private": true,
+  "name": "dsh-tela-h3-director",
+  "version": "0.4.0",
   "type": "module",
-  "description": "K哥导演台：AI 短剧一条龙导演台。标题/简介 → 剧本、角色音色库、分镜、MiniMax-H3 生成、配乐与成片；内置引擎/模型套件管家。",
+  "description": "一条过 · H3 导演台：本地 AI 短剧导演台，基于 Tela × MiniMax H3。标题/简介 → 剧本、角色与音色库、分镜、MiniMax-H3 本地生成、配乐与成片；内置套件管家。作者 B站「K哥讲AI」。",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
@@ -24,15 +23,35 @@
     "LICENSE"
   ],
   "dsh": {
-    "bundle": { "patch": "./cordis.patch.yml" },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
     "client": {
       "platform": "web",
       "immediately": true,
-      "inject": ["@deepseek-ai/dsh-client-runtime"]
+      "inject": [
+        "@deepseek-ai/dsh-client-runtime"
+      ]
     }
   },
   "engines": {
     "node": ">=20",
     "dsh": "^0.3.0-rc.2"
-  }
+  },
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "dsh",
+    "tela",
+    "minimax-h3",
+    "ai-short-drama",
+    "local-ai",
+    "video-generation"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/qformat/dsh-tela-h3-director.git"
+  },
+  "homepage": "https://github.com/qformat/dsh-tela-h3-director#readme",
+  "author": "K哥讲AI"
 }

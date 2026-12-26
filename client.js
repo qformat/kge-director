@@ -1,5 +1,5 @@
 window.__ModuleLoader__.load({
-  id: '@local/drama-director',
+  id: 'dsh-tela-h3-director',
   factory(require) {
     const React = require('react');
     const h = React.createElement;
@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
     /* ------------------------------------------------------------ i18n */
 
     const ZH = {
-      'panel.title': 'K哥导演台',
+      'panel.title': '一条过 · H3 导演台',
       'tab.script': '剧本', 'tab.cast': '角色 · 音色', 'tab.shots': '分镜', 'tab.final': '成片',
       'stage.concept': '立项', 'stage.script': '剧本', 'stage.cast': '角色',
       'stage.storyboard': '分镜', 'stage.render': '生成', 'stage.assemble': '合成', 'stage.done': '完成',
@@ -32,7 +32,7 @@ window.__ModuleLoader__.load({
       'engine.offhint': 'h3-studio 尚未运行；提交生成任务后将自动启动。',
       'new.title': '创建短剧项目',
       'new.hero': '把脑海里的故事，拍成一部 AI 短剧',
-      'new.heroBody': '定好集数、时长和画风，创建项目后在 K哥导演台里和助手对话；分镜、生成、成片，进度实时可见。',
+      'new.heroBody': '定好集数、时长和画风，创建项目后在一条过里和助手对话；分镜、生成、成片，进度实时可见。',
       'kit.open': '套件管家', 'kit.close': '返回导演台', 'kit.title': '运行环境与模型', 'kit.sub': '统一管理本机运行环境：检查必需组件、下载并校验缺失资源，完成后自动接入导演台。',
       'kit.refresh': '重新检查', 'kit.download': '下载缺失权重', 'kit.downloading': '下载中…', 'kit.cancel': '取消',
       'kit.allReady': '必需组件已就绪', 'kit.needAttention': '部分必需组件尚未就绪，请先完成安装',
@@ -134,7 +134,7 @@ window.__ModuleLoader__.load({
       'meta.director': '导演语法',
     };
     const EN = {
-      'panel.title': 'K-Ge Director',
+      'panel.title': 'H3 Director',
       'tab.script': 'Script', 'tab.cast': 'Cast & voices', 'tab.shots': 'Storyboard', 'tab.final': 'Final cut',
       'stage.concept': 'Concept', 'stage.script': 'Script', 'stage.cast': 'Cast',
       'stage.storyboard': 'Storyboard', 'stage.render': 'Render', 'stage.assemble': 'Assemble', 'stage.done': 'Done',
@@ -158,7 +158,7 @@ window.__ModuleLoader__.load({
       'engine.offhint': 'h3-studio is not running. It starts automatically when a generation task is submitted.',
       'new.title': 'New drama project',
       'new.hero': 'Turn a story in your head into an AI short drama',
-      'new.heroBody': 'Pick episodes, duration and style, then create the project and chat with the assistant inside K-Ge Director. Storyboard, render and final cut, with progress in view.',
+      'new.heroBody': 'Pick episodes, duration and style, then create the project and chat with the assistant inside H3 Director. Storyboard, render and final cut, with progress in view.',
       'kit.open': 'Engine kit', 'kit.close': 'Back to director', 'kit.title': 'Runtime environment & models', 'kit.sub': 'Manage the local runtime environment: verify required components, download and validate missing resources, and connect them to the director automatically.',
       'kit.refresh': 'Re-check', 'kit.download': 'Download missing weights', 'kit.downloading': 'Downloading…', 'kit.cancel': 'Cancel',
       'kit.allReady': 'Required components are ready', 'kit.needAttention': 'Some required components are missing. Please complete installation first.',
@@ -1434,7 +1434,7 @@ window.__ModuleLoader__.load({
         h('div', { className: 'dd-brand' },
           h('span', { className: 'dd-mark' }, h(Icon, { size: 24, active: true })),
           h('span', { className: 'dd-brandtext' },
-            h('span', { className: 'dd-kicker' }, 'K-GE DIRECTOR  /  AI FILM STUDIO'),
+            h('span', { className: 'dd-kicker' }, 'H3 DIRECTOR  /  ONE-TAKE FILM STUDIO'),
             h('span', { className: 'dd-title' }, t('panel.title')),
             h('span', { className: 'dd-byline' }, h('b', null, '作者 · B站「K哥讲AI」'), h('span', null, '微信 · qformatq')))),
         h('select', {
@@ -1967,7 +1967,7 @@ window.__ModuleLoader__.load({
 .dd-dirwrap { display: inline-flex; align-items: center; gap: 4px; }
 
 /* ============================================================
-   K哥导演台 · 视觉主题层
+   一条过 · H3 导演台 · 视觉主题层
    Near-black stage / warm-white type / one mint accent / one soft blue glow.
    Tokens are scoped to .dd-page so DSH's own chrome is untouched.
    ============================================================ */

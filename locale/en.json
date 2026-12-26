@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "K-Ge Director",
-    "description": "K-Ge Director: conversational AI short-drama studio from title and rough idea to script, cast and voice library, storyboard, shot-by-shot MiniMax-H3 rendering and final assembly, with an engine-kit manager that checks local engines and downloads missing model weights.",
+    "title": "H3 Director",
+    "description": "H3 Director (一条过 · H3 导演台) is a local AI short-drama studio for DeepSeek Harness, built on Tela × MiniMax H3. It turns a title and rough idea into a script, cast and voice library, storyboard, shot-by-shot local rendering and final assembly, with an engine-kit manager for checking the local environment and downloading missing models. By K哥讲AI.",
     "detail": "docs/DETAIL.md"
   }
 }

@@ -28,7 +28,7 @@ const DEFAULTS = {
   comfyUrl: 'http://127.0.0.1:8188',
   comfyDir: path.join(process.env.PUBLIC || 'C:\\Users\\Public', 'KGeDirector', 'engines', 'ComfyUI_windows_portable'),
   comfyPython: path.join(process.env.PUBLIC || 'C:\\Users\\Public', 'KGeDirector', 'engines', 'ComfyUI_windows_portable', 'python_embeded', 'python.exe'),
-  // K哥导演台 · 可选套件路径（都可通过插件配置覆盖；不存在时套件管家会提示）
+  // 一条过 · H3 导演台 · 可选套件路径（都可通过插件配置覆盖；不存在时套件管家会提示）
   telaExe: '',
   comfyModelsDir: '',
   indexTtsDir: '',
